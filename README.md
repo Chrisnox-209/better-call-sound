@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/ubuntu-dark.jpg" alt="Better Call Sound — Ubuntu Dark" width="820" />
+  <img src="screenshots/app-ubuntu-dark.jpg" alt="Better Call Sound — Ubuntu Dark" width="820" />
 </p>
 
 ---
@@ -30,15 +30,15 @@
 
 | Sumi-e (Encre japonaise) | Studio 76 (Analogique 70s) |
 | :---: | :---: |
-| ![Sumi-e](screenshots/sumi-e.jpg) | ![Studio 76](screenshots/studio-76.jpg) |
+| ![Sumi-e](screenshots/app-sumi-e.jpg) | ![Studio 76](screenshots/app-studio-76.jpg) |
 
 | Pop Comic | Nébuleuse |
 | :---: | :---: |
-| ![Pop Comic](screenshots/pop-comic.jpg) | ![Nébuleuse](screenshots/nebuleuse.jpg) |
+| ![Pop Comic](screenshots/app-pop-comic.jpg) | ![Nébuleuse](screenshots/app-nebuleuse.jpg) |
 
 | Steampunk Tubes | Winamp CRT Retro |
 | :---: | :---: |
-| ![Steampunk Tubes](screenshots/steampunk-tubes.jpg) | ![Winamp CRT Retro](screenshots/winamp-crt.jpg) |
+| ![Steampunk Tubes](screenshots/app-steampunk-tubes.jpg) | ![Winamp CRT Retro](screenshots/app-winamp-crt.jpg) |
 
 > **Autres thèmes intégrés** : `Ubuntu Dark (Défaut)`, `Gaming Carbon`, `RGB Gamer`, `Cyber Sci-Fi`, `Synthwave Outrun`, `Hi-Fi Vintage`, `Clean Light`, `Windows XP Luna` + création/import/export de thèmes personnalisés (`.json`).
 
