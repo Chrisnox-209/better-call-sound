@@ -1,8 +1,14 @@
-/* ZAudio Real-Time DSP Engine (LADSPA plugin)
- * - 10-band biquad EQ (31 Hz .. 16 kHz)
- * - Preamp, Bass Enhancer, Stereo Widener, Dynamic Compressor / Limiter (anti-explosions)
- * - Real-time 36-band FFT spectrum analyzer
- * - Zero-dropout live parameter updates via POSIX shared memory (/dev/shm/zaudio_dsp_state)
+/* Better Call Sound – Real-Time DSP Engine (LADSPA dual plugin)
+ * Plugin 0 (zaudio_dsp):
+ *   - 10-band biquad EQ (31 Hz .. 16 kHz)
+ *   - Preamp, Bass Enhancer, Stereo Widener
+ *   - Dynamic Compressor / Limiter (Anti-Explosions) + real-time GR Meter (dB)
+ *   - Real-time 36-band FFT spectrum analyzer
+ * Plugin 1 (zaudio_mic_dsp):
+ *   - Microphone Noise Gate with hysteresis & smooth envelope
+ *   - Voice filter (85 Hz high-pass rumble cut + presence boost + de-harsh)
+ *   - Real-time mic level (dB) & gate state
+ * Zero-dropout live parameter updates via POSIX shared memory (/dev/shm/zaudio_dsp_state)
  */
 #include <fcntl.h>
 #include <math.h>
@@ -56,7 +62,7 @@ typedef struct _LADSPA_Descriptor {
     void (*cleanup)(LADSPA_Handle Instance);
 } LADSPA_Descriptor;
 
-#define ZAUDIO_MAGIC 0x5A415544u
+#define ZAUDIO_MAGIC 0x5A415546u /* "ZAUF" v2.1 layout (+balance) */
 #define SHM_PATH "/dev/shm/zaudio_dsp_state"
 #define NUM_BANDS 10
 #define NUM_SPEC  36
@@ -68,6 +74,7 @@ static const float BAND_FREQS[NUM_BANDS] = {
 };
 
 typedef struct {
+    /* Output controls (written by Python) - 76 bytes */
     uint32_t magic;
     uint32_t version;
     int32_t  enabled;
@@ -76,37 +83,26 @@ typedef struct {
     int32_t  bass_enhancer;
     int32_t  stereo_widener;
     int32_t  limiter;
-    float    limiter_strength;
-    float    spectrum[NUM_SPEC];
-} ZAudioShared;
+    float    limiter_strength; /* 0.0 .. 1.0 */
+    float    balance;          /* -1.0 (Left) .. 0.0 (Center) .. +1.0 (Right) */
+
+    /* Mic controls (written by Python) - 16 bytes (offset 76) */
+    int32_t  mic_gate_enabled;
+    float    mic_gate_thresh_db; /* -60 .. -10 dB */
+    int32_t  mic_voice_filter;
+    float    mic_gain_db;        /* -12 .. +12 dB */
+
+    /* Telemetry (written by DSP C) - 156 bytes (offset 88) */
+    float    gain_reduction_db;  /* 0 .. 24 dB positive reduction */
+    float    mic_level_db;       /* -80 .. 0 dB */
+    int32_t  mic_gate_open;      /* 0 or 1 */
+    float    spectrum[NUM_SPEC]; /* 0.0 .. 1.0 */
+} ZAudioShared; /* Total: 244 bytes */
 
 typedef struct {
     float b0, b1, b2, a1, a2;
     float z1L, z2L, z1R, z2R;
 } Biquad;
-
-typedef struct {
-    float sr;
-    LADSPA_Data *ports[4]; /* inL, inR, outL, outR */
-    ZAudioShared *shm;
-    int shm_fd;
-    uint32_t last_ver;
-
-    Biquad eq[NUM_BANDS];
-    Biquad bass_bq;
-
-    float preamp_lin;
-    float comp_env;
-    float wet_mix;
-
-    /* FFT analyzer */
-    float fft_buf[FFT_N];
-    float fft_re[FFT_N];
-    float fft_im[FFT_N];
-    float hann[FFT_N];
-    float spec_smooth[NUM_SPEC];
-    int   fft_pos;
-} DSP;
 
 static void biquad_identity(Biquad *b) {
     b->b0 = 1.0f; b->b1 = 0.0f; b->b2 = 0.0f;
@@ -114,10 +110,7 @@ static void biquad_identity(Biquad *b) {
 }
 
 static void biquad_peaking(Biquad *b, float sr, float f0, float q, float db) {
-    if (fabsf(db) < 0.05f || f0 >= sr * 0.48f) {
-        biquad_identity(b);
-        return;
-    }
+    if (fabsf(db) < 0.05f || f0 >= sr * 0.48f) { biquad_identity(b); return; }
     float A = powf(10.0f, db / 40.0f);
     float w0 = 2.0f * (float)M_PI * f0 / sr;
     float cw = cosf(w0), sw = sinf(w0);
@@ -131,10 +124,7 @@ static void biquad_peaking(Biquad *b, float sr, float f0, float q, float db) {
 }
 
 static void biquad_lowshelf(Biquad *b, float sr, float f0, float q, float db) {
-    if (fabsf(db) < 0.05f || f0 >= sr * 0.48f) {
-        biquad_identity(b);
-        return;
-    }
+    if (fabsf(db) < 0.05f || f0 >= sr * 0.48f) { biquad_identity(b); return; }
     float A = powf(10.0f, db / 40.0f);
     float w0 = 2.0f * (float)M_PI * f0 / sr;
     float cw = cosf(w0), sw = sinf(w0);
@@ -149,10 +139,7 @@ static void biquad_lowshelf(Biquad *b, float sr, float f0, float q, float db) {
 }
 
 static void biquad_highshelf(Biquad *b, float sr, float f0, float q, float db) {
-    if (fabsf(db) < 0.05f || f0 >= sr * 0.48f) {
-        biquad_identity(b);
-        return;
-    }
+    if (fabsf(db) < 0.05f || f0 >= sr * 0.48f) { biquad_identity(b); return; }
     float A = powf(10.0f, db / 40.0f);
     float w0 = 2.0f * (float)M_PI * f0 / sr;
     float cw = cosf(w0), sw = sinf(w0);
@@ -164,6 +151,18 @@ static void biquad_highshelf(Biquad *b, float sr, float f0, float q, float db) {
     b->b2 = (A * ((A + 1.0f) + (A - 1.0f) * cw - sq)) / a0;
     b->a1 = (2.0f * ((A - 1.0f) - (A + 1.0f) * cw)) / a0;
     b->a2 = ((A + 1.0f) - (A - 1.0f) * cw - sq) / a0;
+}
+
+static void biquad_highpass(Biquad *b, float sr, float f0, float q) {
+    float w0 = 2.0f * (float)M_PI * f0 / sr;
+    float cw = cosf(w0), sw = sinf(w0);
+    float alpha = sw / (2.0f * q);
+    float a0 = 1.0f + alpha;
+    b->b0 = ((1.0f + cw) * 0.5f) / a0;
+    b->b1 = (-(1.0f + cw)) / a0;
+    b->b2 = ((1.0f + cw) * 0.5f) / a0;
+    b->a1 = (-2.0f * cw) / a0;
+    b->a2 = (1.0f - alpha) / a0;
 }
 
 static inline void biquad_step(Biquad *b, float *l, float *r) {
@@ -179,6 +178,58 @@ static inline void biquad_step(Biquad *b, float *l, float *r) {
     *l = yL;
     *r = yR;
 }
+
+static ZAudioShared *open_shared_mem(int *out_fd) {
+    *out_fd = open(SHM_PATH, O_RDWR | O_CREAT, 0600);
+    if (*out_fd < 0) return NULL;
+    if (ftruncate(*out_fd, sizeof(ZAudioShared)) != 0) {
+        close(*out_fd);
+        *out_fd = -1;
+        return NULL;
+    }
+    void *p = mmap(NULL, sizeof(ZAudioShared), PROT_READ | PROT_WRITE, MAP_SHARED, *out_fd, 0);
+    if (p == MAP_FAILED) {
+        close(*out_fd);
+        *out_fd = -1;
+        return NULL;
+    }
+    ZAudioShared *s = (ZAudioShared *)p;
+    if (s->magic != ZAUDIO_MAGIC) {
+        memset(s, 0, sizeof(ZAudioShared));
+        s->magic = ZAUDIO_MAGIC;
+        s->enabled = 1;
+        s->limiter = 1;
+        s->limiter_strength = 0.72f;
+        s->mic_gate_thresh_db = -38.0f;
+        s->mic_level_db = -80.0f;
+        s->version = 1;
+    }
+    return s;
+}
+
+/* ==================== PLUGIN 0: OUTPUT EQ + COMPRESSOR + FFT ==================== */
+
+typedef struct {
+    float sr;
+    LADSPA_Data *ports[4];
+    ZAudioShared *shm;
+    int shm_fd;
+    uint32_t last_ver;
+
+    Biquad eq[NUM_BANDS];
+    Biquad bass_bq;
+    float preamp_lin;
+    float comp_env;
+    float gr_smooth;
+    float wet_mix;
+
+    float fft_buf[FFT_N];
+    float fft_re[FFT_N];
+    float fft_im[FFT_N];
+    float hann[FFT_N];
+    float spec_smooth[NUM_SPEC];
+    int   fft_pos;
+} OutDSP;
 
 static void fft_radix2(float *re, float *im, int n) {
     int j = 0;
@@ -213,15 +264,14 @@ static void fft_radix2(float *re, float *im, int n) {
     }
 }
 
-static void update_spectrum(DSP *d) {
+static void update_spectrum(OutDSP *d) {
     for (int i = 0; i < FFT_N; i++) {
         d->fft_re[i] = d->fft_buf[i] * d->hann[i];
         d->fft_im[i] = 0.0f;
     }
     fft_radix2(d->fft_re, d->fft_im, FFT_N);
 
-    float min_f = 28.0f, max_f = 16500.0f;
-    float log_min = logf(min_f), log_max = logf(max_f);
+    float log_min = logf(28.0f), log_max = logf(16500.0f);
     float bin_hz = d->sr / (float)FFT_N;
     int half = FFT_N / 2;
 
@@ -253,7 +303,7 @@ static void update_spectrum(DSP *d) {
     }
 }
 
-static void sync_params(DSP *d) {
+static void sync_out_params(OutDSP *d) {
     if (!d->shm || d->shm->magic != ZAUDIO_MAGIC) return;
     uint32_t ver = d->shm->version;
     if (ver == d->last_ver) return;
@@ -277,9 +327,9 @@ static void sync_params(DSP *d) {
         biquad_identity(&d->bass_bq);
 }
 
-static LADSPA_Handle instantiate(const LADSPA_Descriptor *desc, unsigned long sr) {
+static LADSPA_Handle out_instantiate(const LADSPA_Descriptor *desc, unsigned long sr) {
     (void)desc;
-    DSP *d = calloc(1, sizeof(DSP));
+    OutDSP *d = calloc(1, sizeof(OutDSP));
     if (!d) return NULL;
     d->sr = (float)sr;
     d->preamp_lin = 1.0f;
@@ -289,86 +339,69 @@ static LADSPA_Handle instantiate(const LADSPA_Descriptor *desc, unsigned long sr
     biquad_identity(&d->bass_bq);
     for (int i = 0; i < FFT_N; i++)
         d->hann[i] = 0.5f * (1.0f - cosf(2.0f * (float)M_PI * (float)i / (float)(FFT_N - 1)));
-
-    d->shm_fd = open(SHM_PATH, O_RDWR | O_CREAT, 0600);
-    if (d->shm_fd >= 0) {
-        if (ftruncate(d->shm_fd, sizeof(ZAudioShared)) == 0) {
-            void *p = mmap(NULL, sizeof(ZAudioShared), PROT_READ | PROT_WRITE, MAP_SHARED, d->shm_fd, 0);
-            if (p != MAP_FAILED) {
-                d->shm = (ZAudioShared *)p;
-                if (d->shm->magic != ZAUDIO_MAGIC) {
-                    memset(d->shm, 0, sizeof(ZAudioShared));
-                    d->shm->magic = ZAUDIO_MAGIC;
-                    d->shm->enabled = 1;
-                    d->shm->limiter = 1;
-                    d->shm->limiter_strength = 0.70f;
-                    d->shm->version = 1;
-                }
-            }
-        }
-    }
-    sync_params(d);
+    d->shm = open_shared_mem(&d->shm_fd);
+    sync_out_params(d);
     return d;
 }
 
-static void connect_port(LADSPA_Handle inst, unsigned long port, LADSPA_Data *data) {
-    DSP *d = (DSP *)inst;
+static void out_connect_port(LADSPA_Handle inst, unsigned long port, LADSPA_Data *data) {
+    OutDSP *d = (OutDSP *)inst;
     if (port < 4) d->ports[port] = data;
 }
 
-static void activate(LADSPA_Handle inst) {
-    DSP *d = (DSP *)inst;
+static void out_activate(LADSPA_Handle inst) {
+    OutDSP *d = (OutDSP *)inst;
     d->comp_env = 0.0f;
+    d->gr_smooth = 0.0f;
     d->fft_pos = 0;
     for (int i = 0; i < NUM_BANDS; i++)
         d->eq[i].z1L = d->eq[i].z2L = d->eq[i].z1R = d->eq[i].z2R = 0.0f;
     d->bass_bq.z1L = d->bass_bq.z2L = d->bass_bq.z1R = d->bass_bq.z2R = 0.0f;
 }
 
-static void run(LADSPA_Handle inst, unsigned long n) {
-    DSP *d = (DSP *)inst;
+static void out_run(LADSPA_Handle inst, unsigned long n) {
+    OutDSP *d = (OutDSP *)inst;
     const float *inL = d->ports[0];
     const float *inR = d->ports[1];
     float *outL = d->ports[2];
     float *outR = d->ports[3];
 
-    sync_params(d);
+    sync_out_params(d);
 
     int enabled = (d->shm && d->shm->magic == ZAUDIO_MAGIC) ? d->shm->enabled : 1;
     int widener = (d->shm && d->shm->magic == ZAUDIO_MAGIC) ? d->shm->stereo_widener : 0;
     int limiter = (d->shm && d->shm->magic == ZAUDIO_MAGIC) ? d->shm->limiter : 1;
-    float k     = (d->shm && d->shm->magic == ZAUDIO_MAGIC) ? d->shm->limiter_strength : 0.70f;
+    float k     = (d->shm && d->shm->magic == ZAUDIO_MAGIC) ? d->shm->limiter_strength : 0.72f;
+    float bal   = (d->shm && d->shm->magic == ZAUDIO_MAGIC) ? d->shm->balance : 0.0f;
     if (k < 0.0f) k = 0.0f;
     if (k > 1.0f) k = 1.0f;
+    if (bal < -1.0f) bal = -1.0f;
+    if (bal > 1.0f) bal = 1.0f;
+    float balL = (bal > 0.0f) ? (1.0f - bal) : 1.0f;
+    float balR = (bal < 0.0f) ? (1.0f + bal) : 1.0f;
 
     float target_wet = enabled ? 1.0f : 0.0f;
     float wet_step = 1.0f / (0.015f * d->sr);
 
-    /* Compressor / Limiter parameters (anti-explosions) */
-    float thresh_db = -14.0f - 18.0f * k;
-    float ratio     = 2.0f + 5.0f * k;
-    float makeup_db = 1.5f + 8.0f * k;
+    float thresh_db  = -12.0f - 24.0f * k;
+    float ratio      = 1.5f + 7.5f * k;
+    float makeup_db  = 1.0f + 10.0f * k;
     float makeup_lin = powf(10.0f, makeup_db / 20.0f);
-    float atk_coeff = expf(-1.0f / (0.006f * d->sr));
-    float rel_coeff = expf(-1.0f / (0.220f * d->sr));
+    float atk_coeff  = expf(-1.0f / (0.006f * d->sr));
+    float rel_coeff  = expf(-1.0f / (0.220f * d->sr));
     float knee = 6.0f, half_knee = 3.0f;
     float env = d->comp_env;
+    float max_gr = 0.0f;
 
     for (unsigned long i = 0; i < n; i++) {
-        float dryL = inL[i];
-        float dryR = inR[i];
-
+        float dryL = inL[i], dryR = inR[i];
         float l = dryL * d->preamp_lin;
         float r = dryR * d->preamp_lin;
 
-        /* 10-band EQ */
         for (int b = 0; b < NUM_BANDS; b++)
             biquad_step(&d->eq[b], &l, &r);
-
-        /* Bass Enhancer */
         biquad_step(&d->bass_bq, &l, &r);
 
-        /* Stereo Widener (Mid/Side) */
         if (widener) {
             float m = 0.5f * (l + r);
             float s = 0.5f * (l - r) * 1.45f;
@@ -376,8 +409,7 @@ static void run(LADSPA_Handle inst, unsigned long n) {
             r = m - s;
         }
 
-        /* Dynamic Compressor + Soft Limiter (Anti-explosions Netflix) */
-        if (limiter) {
+        if (limiter && enabled && k > 0.01f) {
             float peak = fmaxf(fabsf(l), fabsf(r));
             if (peak > env)
                 env = atk_coeff * env + (1.0f - atk_coeff) * peak;
@@ -393,18 +425,21 @@ static void run(LADSPA_Handle inst, unsigned long n) {
                 float x = over + half_knee;
                 red_db = (1.0f - 1.0f / ratio) * (x * x) / (2.0f * knee);
             }
+            if (red_db > max_gr) max_gr = red_db;
             float g = powf(10.0f, -red_db / 20.0f) * makeup_lin;
             l *= g;
             r *= g;
         }
 
-        /* Always protect output with soft brickwall limiter */
         if (l > 0.95f) l = 0.95f + 0.05f * tanhf((l - 0.95f) * 10.0f);
         else if (l < -0.95f) l = -0.95f + 0.05f * tanhf((l + 0.95f) * 10.0f);
         if (r > 0.95f) r = 0.95f + 0.05f * tanhf((r - 0.95f) * 10.0f);
         else if (r < -0.95f) r = -0.95f + 0.05f * tanhf((r + 0.95f) * 10.0f);
 
-        /* Smooth click-free bypass crossfade */
+        /* Balance L/R */
+        l *= balL;
+        r *= balR;
+
         if (d->wet_mix < target_wet) {
             d->wet_mix += wet_step;
             if (d->wet_mix > target_wet) d->wet_mix = target_wet;
@@ -419,7 +454,6 @@ static void run(LADSPA_Handle inst, unsigned long n) {
         outL[i] = oL;
         outR[i] = oR;
 
-        /* Feed FFT spectrum buffer */
         d->fft_buf[d->fft_pos++] = 0.5f * (oL + oR);
         if (d->fft_pos >= FFT_N) {
             d->fft_pos = 0;
@@ -427,14 +461,165 @@ static void run(LADSPA_Handle inst, unsigned long n) {
         }
     }
     d->comp_env = env;
+    if (max_gr > d->gr_smooth)
+        d->gr_smooth = 0.55f * max_gr + 0.45f * d->gr_smooth;
+    else
+        d->gr_smooth = 0.12f * max_gr + 0.88f * d->gr_smooth;
+    if (d->shm) d->shm->gain_reduction_db = d->gr_smooth;
 }
 
-static void cleanup(LADSPA_Handle inst) {
-    DSP *d = (DSP *)inst;
+static void out_cleanup(LADSPA_Handle inst) {
+    OutDSP *d = (OutDSP *)inst;
     if (d->shm) munmap(d->shm, sizeof(ZAudioShared));
     if (d->shm_fd >= 0) close(d->shm_fd);
     free(d);
 }
+
+/* ==================== PLUGIN 1: MIC NOISE GATE + VOICE FILTER ==================== */
+
+typedef struct {
+    float sr;
+    LADSPA_Data *ports[4];
+    ZAudioShared *shm;
+    int shm_fd;
+
+    Biquad hpf;       /* 85 Hz high-pass anti-rumble */
+    Biquad presence;  /* 3 kHz voice clarity */
+    Biquad low_cut;   /* 250 Hz slight mud reduction */
+    float env;
+    float gate_gain;
+    int   gate_open;
+    float hold_samples;
+    float level_smooth;
+} MicDSP;
+
+static LADSPA_Handle mic_instantiate(const LADSPA_Descriptor *desc, unsigned long sr) {
+    (void)desc;
+    MicDSP *m = calloc(1, sizeof(MicDSP));
+    if (!m) return NULL;
+    m->sr = (float)sr;
+    m->gate_gain = 1.0f;
+    m->gate_open = 1;
+    m->level_smooth = -80.0f;
+    biquad_highpass(&m->hpf, m->sr, 85.0f, 0.707f);
+    biquad_peaking(&m->low_cut, m->sr, 260.0f, 1.2f, -2.5f);
+    biquad_peaking(&m->presence, m->sr, 3200.0f, 1.1f, 3.5f);
+    m->shm = open_shared_mem(&m->shm_fd);
+    return m;
+}
+
+static void mic_connect_port(LADSPA_Handle inst, unsigned long port, LADSPA_Data *data) {
+    MicDSP *m = (MicDSP *)inst;
+    if (port < 4) m->ports[port] = data;
+}
+
+static void mic_activate(LADSPA_Handle inst) {
+    MicDSP *m = (MicDSP *)inst;
+    m->env = 0.0f;
+    m->gate_gain = 1.0f;
+    m->hold_samples = 0.0f;
+    m->hpf.z1L = m->hpf.z2L = m->hpf.z1R = m->hpf.z2R = 0.0f;
+    m->low_cut.z1L = m->low_cut.z2L = m->low_cut.z1R = m->low_cut.z2R = 0.0f;
+    m->presence.z1L = m->presence.z2L = m->presence.z1R = m->presence.z2R = 0.0f;
+}
+
+static void mic_run(LADSPA_Handle inst, unsigned long n) {
+    MicDSP *m = (MicDSP *)inst;
+    const float *inL = m->ports[0];
+    const float *inR = m->ports[1];
+    float *outL = m->ports[2];
+    float *outR = m->ports[3];
+
+    int gate_en = (m->shm && m->shm->magic == ZAUDIO_MAGIC) ? m->shm->mic_gate_enabled : 0;
+    float thresh_db = (m->shm && m->shm->magic == ZAUDIO_MAGIC) ? m->shm->mic_gate_thresh_db : -38.0f;
+    int voice_en = (m->shm && m->shm->magic == ZAUDIO_MAGIC) ? m->shm->mic_voice_filter : 0;
+    float gain_db = (m->shm && m->shm->magic == ZAUDIO_MAGIC) ? m->shm->mic_gain_db : 0.0f;
+
+    float gain_lin = powf(10.0f, gain_db / 20.0f);
+    float env_atk = expf(-1.0f / (0.004f * m->sr));
+    float env_rel = expf(-1.0f / (0.060f * m->sr));
+    float gate_open_step  = 1.0f / (0.008f * m->sr);
+    float gate_close_step = 1.0f / (0.140f * m->sr);
+    float hold_max = 0.160f * m->sr; /* 160 ms hold so word endings aren't clipped */
+    float close_thresh = thresh_db - 4.0f; /* 4 dB hysteresis */
+    float peak_block = 0.0f;
+
+    for (unsigned long i = 0; i < n; i++) {
+        float l = inL[i], r = inR[i];
+
+        if (voice_en) {
+            biquad_step(&m->hpf, &l, &r);
+            biquad_step(&m->low_cut, &l, &r);
+            biquad_step(&m->presence, &l, &r);
+        }
+
+        float p = fmaxf(fabsf(l), fabsf(r));
+        if (p > peak_block) peak_block = p;
+
+        if (p > m->env)
+            m->env = env_atk * m->env + (1.0f - env_atk) * p;
+        else
+            m->env = env_rel * m->env + (1.0f - env_rel) * p;
+
+        float env_db = (m->env > 1e-6f) ? 20.0f * log10f(m->env) : -80.0f;
+
+        if (gate_en) {
+            if (env_db >= thresh_db) {
+                m->gate_open = 1;
+                m->hold_samples = hold_max;
+            } else if (m->gate_open) {
+                if (env_db >= close_thresh) {
+                    m->hold_samples = hold_max;
+                } else if (m->hold_samples > 0.0f) {
+                    m->hold_samples -= 1.0f;
+                } else {
+                    m->gate_open = 0;
+                }
+            }
+            float target = m->gate_open ? 1.0f : 0.0f;
+            if (m->gate_gain < target) {
+                m->gate_gain += gate_open_step;
+                if (m->gate_gain > target) m->gate_gain = target;
+            } else if (m->gate_gain > target) {
+                m->gate_gain -= gate_close_step;
+                if (m->gate_gain < target) m->gate_gain = target;
+            }
+            l *= m->gate_gain;
+            r *= m->gate_gain;
+        } else {
+            m->gate_open = 1;
+            m->gate_gain = 1.0f;
+        }
+
+        l *= gain_lin;
+        r *= gain_lin;
+        if (l > 0.98f) l = 0.98f; else if (l < -0.98f) l = -0.98f;
+        if (r > 0.98f) r = 0.98f; else if (r < -0.98f) r = -0.98f;
+
+        outL[i] = l;
+        outR[i] = r;
+    }
+
+    float blk_db = (peak_block > 1e-6f) ? 20.0f * log10f(peak_block) : -80.0f;
+    if (blk_db > m->level_smooth)
+        m->level_smooth = 0.6f * blk_db + 0.4f * m->level_smooth;
+    else
+        m->level_smooth = 0.2f * blk_db + 0.8f * m->level_smooth;
+
+    if (m->shm) {
+        m->shm->mic_level_db = m->level_smooth;
+        m->shm->mic_gate_open = m->gate_open;
+    }
+}
+
+static void mic_cleanup(LADSPA_Handle inst) {
+    MicDSP *m = (MicDSP *)inst;
+    if (m->shm) munmap(m->shm, sizeof(ZAudioShared));
+    if (m->shm_fd >= 0) close(m->shm_fd);
+    free(m);
+}
+
+/* ==================== DESCRIPTORS ==================== */
 
 static const LADSPA_PortDescriptor port_descs[4] = {
     LADSPA_PORT_INPUT  | LADSPA_PORT_AUDIO,
@@ -444,41 +629,51 @@ static const LADSPA_PortDescriptor port_descs[4] = {
 };
 
 static const char *const port_names[4] = {
-    "Left input",
-    "Right input",
-    "Left output",
-    "Right output",
+    "Left input", "Right input", "Left output", "Right output",
 };
 
 static const LADSPA_PortRangeHint port_hints[4] = {
-    {0, 0.0f, 0.0f},
-    {0, 0.0f, 0.0f},
-    {0, 0.0f, 0.0f},
-    {0, 0.0f, 0.0f},
+    {0, 0.0f, 0.0f}, {0, 0.0f, 0.0f}, {0, 0.0f, 0.0f}, {0, 0.0f, 0.0f},
 };
 
-static LADSPA_Descriptor descriptor = {
+static LADSPA_Descriptor out_descriptor = {
     .UniqueID = 984211,
     .Label = "zaudio_dsp",
     .Properties = LADSPA_PROPERTY_HARD_RT_CAPABLE,
-    .Name = "ZAudio Real-Time EQ & Compressor",
-    .Maker = "ZAudio",
+    .Name = "Better Call Sound EQ & Compressor",
+    .Maker = "Better Call Sound",
     .Copyright = "MIT",
     .PortCount = 4,
     .PortDescriptors = port_descs,
     .PortNames = port_names,
     .PortRangeHints = port_hints,
-    .ImplementationData = NULL,
-    .instantiate = instantiate,
-    .connect_port = connect_port,
-    .activate = activate,
-    .run = run,
-    .run_adding = NULL,
-    .set_run_adding_gain = NULL,
-    .deactivate = NULL,
-    .cleanup = cleanup,
+    .instantiate = out_instantiate,
+    .connect_port = out_connect_port,
+    .activate = out_activate,
+    .run = out_run,
+    .cleanup = out_cleanup,
+};
+
+static LADSPA_Descriptor mic_descriptor = {
+    .UniqueID = 984212,
+    .Label = "zaudio_mic_dsp",
+    .Properties = LADSPA_PROPERTY_HARD_RT_CAPABLE,
+    .Name = "Better Call Sound Mic Noise Gate & Voice Filter",
+    .Maker = "Better Call Sound",
+    .Copyright = "MIT",
+    .PortCount = 4,
+    .PortDescriptors = port_descs,
+    .PortNames = port_names,
+    .PortRangeHints = port_hints,
+    .instantiate = mic_instantiate,
+    .connect_port = mic_connect_port,
+    .activate = mic_activate,
+    .run = mic_run,
+    .cleanup = mic_cleanup,
 };
 
 const LADSPA_Descriptor *ladspa_descriptor(unsigned long index) {
-    return (index == 0) ? &descriptor : NULL;
+    if (index == 0) return &out_descriptor;
+    if (index == 1) return &mic_descriptor;
+    return NULL;
 }
