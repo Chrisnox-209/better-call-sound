@@ -13,8 +13,13 @@ gcc -O2 -shared -fPIC "$SRC_DIR/zaudio_dsp.c" -o "$SRC_DIR/zaudio_dsp.so" -lm
 echo "2/4 Copie des fichiers dans $APP_DIR..."
 mkdir -p "$APP_DIR" "$BIN_DIR" "$ICON_DIR" "$DESKTOP_DIR"
 cp "$SRC_DIR/zaudio.py" "$APP_DIR/zaudio.py"
+cp "$SRC_DIR/themes.py" "$APP_DIR/themes.py"
 cp "$SRC_DIR/zaudio_dsp.so" "$APP_DIR/zaudio_dsp.so"
 cp "$SRC_DIR/logo.png" "$APP_DIR/logo.png"
+cp "$SRC_DIR/sumi_bg.png" "$APP_DIR/sumi_bg.png"
+cp "$SRC_DIR/comic_cat.png" "$APP_DIR/comic_cat.png"
+cp "$SRC_DIR/steampunk_tubes_bg.png" "$APP_DIR/steampunk_tubes_bg.png"
+cp "$SRC_DIR/winamp_logo.png" "$APP_DIR/winamp_logo.png"
 cp "$SRC_DIR/zaudio.svg" "$APP_DIR/better-call-sound.svg"
 chmod +x "$APP_DIR/zaudio.py"
 
