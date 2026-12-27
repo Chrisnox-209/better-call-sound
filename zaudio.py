@@ -25,7 +25,9 @@ import cairo
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw, Gdk, Gio, GLib
+from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
+
+import themes as theme_mod
 
 APP_ID = "local.bettercallsound.eq"
 APP_NAME = "Better Call Sound"
@@ -86,179 +88,6 @@ DEFAULT_AUTO_RULES = [
     {"app": "spotify", "preset": "Bass Boost (Custom)"},
 ]
 
-CSS = """
-window, .background {
-    background-color: #1f1f1f;
-    color: #eaeaea;
-}
-headerbar {
-    background-color: #2b2b2b;
-    border-bottom: 1px solid #353535;
-    min-height: 44px;
-}
-.topbar {
-    background-color: #262626;
-    border-bottom: 1px solid #323232;
-    padding: 8px 18px;
-}
-.bottombar {
-    background-color: #262626;
-    border-top: 1px solid #323232;
-    padding: 10px 18px;
-}
-.eq-title {
-    font-size: 16px;
-    font-weight: 700;
-    color: #ffffff;
-}
-.dim-text {
-    color: #a8a8a8;
-    font-size: 13px;
-}
-.db-label {
-    color: #9e9e9e;
-    font-size: 11px;
-    font-feature-settings: "tnum";
-}
-.freq-label {
-    color: #dcdcdc;
-    font-size: 12px;
-    font-weight: 500;
-}
-.gr-badge {
-    color: #ff9c75;
-    font-size: 12px;
-    font-weight: 600;
-    font-feature-settings: "tnum";
-}
-.gate-open {
-    background-color: #1e3d28;
-    color: #6ee794;
-    border: 1px solid #2f6b42;
-    border-radius: 6px;
-    padding: 2px 10px;
-    font-weight: 700;
-    font-size: 11px;
-}
-.gate-closed {
-    background-color: #362626;
-    color: #d68585;
-    border: 1px solid #593535;
-    border-radius: 6px;
-    padding: 2px 10px;
-    font-weight: 700;
-    font-size: 11px;
-}
-button.za-btn {
-    background-color: #383838;
-    color: #f0f0f0;
-    border: 1px solid #474747;
-    border-radius: 7px;
-    padding: 4px 11px;
-    font-weight: 500;
-    min-height: 30px;
-}
-button.za-btn:hover {
-    background-color: #464646;
-}
-button.za-btn.applied {
-    background-color: #3d2a22;
-    border-color: #E95420;
-    color: #ffb89e;
-}
-dropdown > button {
-    background-color: #343434;
-    border: 1px solid #454545;
-    border-radius: 7px;
-    color: #f0f0f0;
-    min-height: 30px;
-}
-switch {
-    background-color: #4a4a4a;
-    border-radius: 99px;
-    min-width: 44px;
-    min-height: 24px;
-}
-switch:checked {
-    background-color: #E95420;
-}
-switch > slider {
-    background-color: #ffffff;
-    border-radius: 99px;
-    margin: 2px;
-    min-width: 20px;
-    min-height: 20px;
-}
-scale trough {
-    background-color: #464646;
-    border-radius: 3px;
-    min-width: 4px;
-    min-height: 4px;
-}
-scale highlight {
-    background-color: #E95420;
-    border-radius: 3px;
-}
-scale slider {
-    background-color: #E95420;
-    border: 2px solid #ff7644;
-    border-radius: 99px;
-    min-width: 16px;
-    min-height: 16px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
-}
-scale marks indicator {
-    color: #5a5a5a;
-    min-width: 6px;
-    min-height: 1px;
-}
-progressbar trough {
-    background-color: #333333;
-    border-radius: 4px;
-    min-height: 8px;
-}
-progressbar progress {
-    background-image: linear-gradient(90deg, #E95420, #ff9233);
-    border-radius: 4px;
-    min-height: 8px;
-}
-progressbar.mic-vu progress {
-    background-image: linear-gradient(90deg, #2ecc71, #f1c40f, #E95420);
-}
-separator.eq-sep {
-    background-color: #323232;
-    min-height: 1px;
-}
-.io-panel {
-    background-color: #252525;
-    border: 1px solid #343434;
-    border-radius: 10px;
-    padding: 10px 14px;
-}
-.mixer-card {
-    background-color: #262626;
-    border: 1px solid #353535;
-    border-radius: 10px;
-    padding: 10px 14px;
-}
-button.mute-btn {
-    background-color: #343434;
-    border: 1px solid #454545;
-    border-radius: 7px;
-    min-width: 32px;
-    min-height: 30px;
-    padding: 2px 6px;
-}
-button.mute-btn:hover {
-    background-color: #444444;
-}
-button.mute-btn.muted {
-    background-color: #4a2320;
-    border-color: #E95420;
-    color: #ff8c69;
-}
-"""
-
 
 def find_asset(filename):
     here = os.path.dirname(os.path.realpath(__file__))
@@ -274,6 +103,10 @@ def find_asset(filename):
 DSP_PATH = find_asset("zaudio_dsp.so")
 LOGO_PATH = find_asset("logo.png")
 ICON_SVG_PATH = find_asset("better-call-sound.svg")
+SUMI_BG_PATH = find_asset("sumi_bg.png")
+COMIC_CAT_PATH = find_asset("comic_cat.png")
+STEAMPUNK_BG_PATH = find_asset("steampunk_tubes_bg.png")
+WINAMP_LOGO_PATH = find_asset("winamp_logo.png")
 
 
 def sh(*cmd):
@@ -540,9 +373,25 @@ class SpectrumWidget(Gtk.Picture):
         self.set_content_fit(Gtk.ContentFit.FILL)
         self.set_tooltip_text("Cliquez et glissez directement sur la courbe pour ajuster les bandes")
         self.spec = [0.0] * NUM_SPEC
+        self.peaks = [0.0] * NUM_SPEC
+        self._phase = 0.0
         self._last_size = (720, 136)
         self._drag_band = -1
+        self._active_band = 6  # 2 kHz mis en avant par défaut comme sur l'image Sumi-e
         self._drag_start = (0.0, 0.0)
+        self.theme = dict(theme_mod.BUILTIN_THEMES["Ubuntu Dark (Défaut)"])
+        self._sumi_surf = None
+        if SUMI_BG_PATH and os.path.exists(SUMI_BG_PATH):
+            try:
+                self._sumi_surf = cairo.ImageSurface.create_from_png(SUMI_BG_PATH)
+            except Exception:
+                self._sumi_surf = None
+        self._steam_surf = None
+        if STEAMPUNK_BG_PATH and os.path.exists(STEAMPUNK_BG_PATH):
+            try:
+                self._steam_surf = cairo.ImageSurface.create_from_png(STEAMPUNK_BG_PATH)
+            except Exception:
+                self._steam_surf = None
 
         # Interaction directe sur la courbe (clic + glisser)
         click = Gtk.GestureClick()
@@ -559,13 +408,22 @@ class SpectrumWidget(Gtk.Picture):
     def _apply_xy(self, x, y, lock_band=False):
         w = max(320, self.get_width() or self._last_size[0])
         h = max(120, self.get_height() or self._last_size[1])
-        pad_x = 12.0
-        usable_w = max(10.0, w - 2 * pad_x)
+        st = self.theme.get("style", "modern")
+        is_tall = st in ("sumi_e", "nebula")
+        pad_l = 58.0 if is_tall else 12.0
+        pad_r = 32.0 if is_tall else 12.0
+        usable_w = max(10.0, w - pad_l - pad_r)
         if not lock_band or self._drag_band < 0:
-            t = max(0.0, min(1.0, (x - pad_x) / usable_w))
+            t = max(0.0, min(1.0, (x - pad_l) / usable_w))
             self._drag_band = int(round(t * (NUM_BANDS - 1)))
-        # Inverse de py = h * 0.52 - (eff / 12.0) * (h * 0.38)
-        raw_db = (0.52 - y / h) / 0.38 * 12.0
+            self._active_band = self._drag_band
+        if is_tall:
+            top_y, bot_y = 26.0, h - 78.0
+            mid_y = 0.5 * (top_y + bot_y)
+            half_h = max(20.0, 0.5 * (bot_y - top_y))
+            raw_db = (mid_y - y) / half_h * 12.0
+        else:
+            raw_db = (0.52 - y / h) / 0.38 * 12.0
         gain = round(max(-12.0, min(12.0, raw_db)) * 2.0) / 2.0
         self.on_band_drag(self._drag_band, gain)
 
@@ -586,8 +444,19 @@ class SpectrumWidget(Gtk.Picture):
     def _on_release(self, *_):
         self._drag_band = -1
 
+    def set_theme(self, theme_dict, redraw=True):
+        self.theme = dict(theme_dict)
+        if redraw:
+            self.render_frame()
+
     def tick(self, spec):
         self.spec = spec
+        self._phase = (self._phase + 0.05) % (2 * math.pi)
+        for i, v in enumerate(spec):
+            if v >= self.peaks[i]:
+                self.peaks[i] = v
+            else:
+                self.peaks[i] = max(0.0, self.peaks[i] - 0.015)
         self.render_frame()
 
     def queue_draw(self):
@@ -610,8 +479,158 @@ class SpectrumWidget(Gtk.Picture):
         )
         self.set_paintable(tex)
 
-    def on_draw(self, cr, w, h):
-        r = 10.0
+    def _draw_sumi_e(self, cr, w, h):
+        # Fond papier washi
+        cr.set_source_rgb(0.969, 0.961, 0.941)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+
+        top_y, bot_y = 26.0, h - 78.0
+        mid_y = 0.5 * (top_y + bot_y)
+        half_h = max(20.0, 0.5 * (bot_y - top_y))
+        pad_l, pad_r = 58.0, 32.0
+        usable_w = max(10.0, w - pad_l - pad_r)
+
+        # Paysage Sumi-e haute résolution
+        if self._sumi_surf is not None:
+            sw = self._sumi_surf.get_width()
+            sh = self._sumi_surf.get_height()
+            draw_h = bot_y + 18.0
+            cr.save()
+            cr.rectangle(0, 0, w, draw_h)
+            cr.clip()
+            cr.scale(w / sw, draw_h / sh)
+            cr.set_source_surface(self._sumi_surf, 0, 0)
+            cr.paint_with_alpha(0.96)
+            cr.restore()
+
+            # Fondu doux en bas vers le papier washi pour les labels de fréquences
+            fade = cairo.LinearGradient(0, bot_y - 16, 0, bot_y + 20)
+            fade.add_color_stop_rgba(0.0, 0.969, 0.961, 0.941, 0.0)
+            fade.add_color_stop_rgba(1.0, 0.969, 0.961, 0.941, 1.0)
+            cr.set_source(fade)
+            cr.rectangle(0, bot_y - 16, w, 40)
+            cr.fill()
+
+        # Ligne pointillée horizontale à 0 dB
+        cr.save()
+        cr.set_source_rgba(0.25, 0.25, 0.25, 0.45)
+        cr.set_line_width(1.0)
+        cr.set_dash([4.0, 4.0])
+        cr.move_to(pad_l - 8, round(mid_y) + 0.5)
+        cr.line_to(w - pad_r + 10, round(mid_y) + 0.5)
+        cr.stroke()
+        cr.restore()
+
+        # Échelle dB à gauche (+12 dB, +6, 0, -6, -12)
+        cr.select_font_face("Georgia", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(12.5)
+        cr.set_source_rgb(0.14, 0.14, 0.14)
+        for db_val, label in ((12, "+12 dB"), (6, "+6"), (0, "0"), (-6, "−6"), (-12, "−12")):
+            yy = mid_y - (db_val / 12.0) * half_h
+            ext = cr.text_extents(label)
+            cr.move_to(pad_l - 14 - ext.width, yy + ext.height * 0.35)
+            cr.show_text(label)
+
+        # Fines lignes verticales aux 10 bandes
+        gains = self.get_gains()
+        pts = []
+        cr.set_source_rgba(0.2, 0.2, 0.2, 0.16)
+        cr.set_line_width(1.0)
+        for i, g in enumerate(gains):
+            px = pad_l + (i / (NUM_BANDS - 1)) * usable_w
+            py = mid_y - (max(-12.0, min(12.0, g)) / 12.0) * half_h
+            pts.append((px, py))
+            cr.move_to(round(px) + 0.5, top_y)
+            cr.line_to(round(px) + 0.5, bot_y + 6)
+        cr.stroke()
+
+        # Courbe rouge vermillon lisse (avec léger contour washi pour lisibilité)
+        def trace_curve():
+            cr.move_to(pts[0][0], pts[0][1])
+            for i in range(len(pts) - 1):
+                p0 = pts[max(0, i - 1)]
+                p1 = pts[i]
+                p2 = pts[i + 1]
+                p3 = pts[min(len(pts) - 1, i + 2)]
+                c1x = p1[0] + (p2[0] - p0[0]) / 6.0
+                c1y = p1[1] + (p2[1] - p0[1]) / 6.0
+                c2x = p2[0] - (p3[0] - p1[0]) / 6.0
+                c2y = p2[1] - (p3[1] - p1[1]) / 6.0
+                cr.curve_to(c1x, c1y, c2x, c2y, p2[0], p2[1])
+
+        trace_curve()
+        cr.set_source_rgba(0.969, 0.961, 0.941, 0.72)
+        cr.set_line_width(5.5)
+        cr.stroke()
+
+        trace_curve()
+        cr.set_source_rgb(0.84, 0.16, 0.16)
+        cr.set_line_width(2.6)
+        cr.stroke()
+
+        # 10 nœuds interactifs + fréquences + valeurs (badge rouge sur la bande active)
+        hi_idx = self._drag_band if self._drag_band >= 0 else self._active_band
+        for i, (px, py) in enumerate(pts):
+            is_hi = (i == hi_idx)
+            cr.new_path()
+            if is_hi:
+                cr.arc(px, py, 8.0, 0, 2 * math.pi)
+                cr.set_source_rgb(1.0, 1.0, 1.0)
+                cr.fill()
+                cr.new_path()
+                cr.arc(px, py, 6.2, 0, 2 * math.pi)
+                cr.set_source_rgb(0.84, 0.16, 0.16)
+                cr.fill()
+            else:
+                cr.arc(px, py, 5.2, 0, 2 * math.pi)
+                cr.set_source_rgb(1.0, 1.0, 1.0)
+                cr.fill_preserve()
+                cr.set_source_rgb(0.84, 0.16, 0.16)
+                cr.set_line_width(2.2)
+                cr.stroke()
+
+            # Fréquence (31 Hz .. 16 kHz)
+            flab = BAND_LABELS[i]
+            cr.select_font_face("Georgia", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(12.0)
+            ext = cr.text_extents(flab)
+            cr.set_source_rgb(0.14, 0.14, 0.14)
+            cr.move_to(px - ext.width * 0.5, bot_y + 28)
+            cr.show_text(flab)
+
+            # Valeur dB (ex: -7, +6)
+            gv = gains[i]
+            if abs(gv) < 0.05:
+                vtxt = "0"
+            elif gv == int(gv):
+                vtxt = f"+{int(gv)}" if gv > 0 else f"−{abs(int(gv))}"
+            else:
+                vtxt = f"+{gv:.1f}" if gv > 0 else f"−{abs(gv):.1f}"
+
+            cr.set_font_size(13.0)
+            vext = cr.text_extents(vtxt)
+            vy = bot_y + 54
+            if is_hi:
+                bw_box, bh_box = max(36.0, vext.width + 18.0), 24.0
+                bx, by = px - bw_box * 0.5, vy - 17.0
+                rr = 5.0
+                cr.new_sub_path()
+                cr.arc(bx + bw_box - rr, by + rr, rr, -math.pi / 2, 0)
+                cr.arc(bx + bw_box - rr, by + bh_box - rr, rr, 0, math.pi / 2)
+                cr.arc(bx + rr, by + bh_box - rr, rr, math.pi / 2, math.pi)
+                cr.arc(bx + rr, by + rr, rr, math.pi, 3 * math.pi / 2)
+                cr.close_path()
+                cr.set_source_rgb(0.84, 0.16, 0.16)
+                cr.fill()
+                cr.set_source_rgb(1.0, 1.0, 1.0)
+            else:
+                cr.set_source_rgb(0.14, 0.14, 0.14)
+            cr.move_to(px - vext.width * 0.5, vy)
+            cr.show_text(vtxt)
+
+    def _draw_studio76(self, cr, w, h):
+        r = 7.0
         cr.new_sub_path()
         cr.arc(w - r, r, r, -math.pi / 2, 0)
         cr.arc(w - r, h - r, r, 0, math.pi / 2)
@@ -620,15 +639,373 @@ class SpectrumWidget(Gtk.Picture):
         cr.close_path()
         cr.clip_preserve()
 
+        # Fond vert-canard profond oscilloscope
         bg = cairo.LinearGradient(0, 0, 0, h)
-        bg.add_color_stop_rgb(0.0, 0.09, 0.09, 0.10)
-        bg.add_color_stop_rgb(1.0, 0.12, 0.11, 0.12)
+        bg.add_color_stop_rgb(0.0, 0.035, 0.145, 0.160)
+        bg.add_color_stop_rgb(1.0, 0.055, 0.215, 0.235)
         cr.set_source(bg)
         cr.fill()
 
-        # Grille subtile
+        pad_l, pad_r = 50.0, 14.0
+        top_y, bot_y = 14.0, h - 14.0
+        mid_y = 0.5 * (top_y + bot_y)
+        half_h = max(16.0, 0.5 * (bot_y - top_y))
+        usable_w = max(10.0, w - pad_l - pad_r)
+
+        # Grille fine vert-menthe
         cr.set_line_width(1.0)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.06)
+        cr.set_source_rgba(0.45, 0.90, 0.78, 0.16)
+        for db_v in (12, 6, 0, -6, -12):
+            yy = round(mid_y - (db_v / 12.0) * half_h) + 0.5
+            cr.move_to(pad_l - 4, yy)
+            cr.line_to(w - pad_r, yy)
+        for i in range(NUM_BANDS):
+            xx = round(pad_l + (i / (NUM_BANDS - 1)) * usable_w) + 0.5
+            cr.move_to(xx, top_y)
+            cr.line_to(xx, bot_y)
+        cr.stroke()
+
+        # Échelle dB à gauche
+        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(10.0)
+        cr.set_source_rgba(0.75, 0.94, 0.88, 0.85)
+        for db_v, txt in ((12, "+12 dB"), (6, "+6 dB"), (0, "0 dB"), (-6, "-6 dB"), (-12, "-12 dB")):
+            yy = mid_y - (db_v / 12.0) * half_h
+            ext = cr.text_extents(txt)
+            cr.move_to(pad_l - 8 - ext.width, yy + ext.height * 0.35)
+            cr.show_text(txt)
+
+        # Barres fines menthe (54 barres)
+        nbars = 54
+        gap = 2.0
+        bw = max(2.0, (usable_w - gap * (nbars - 1)) / nbars)
+        gains = self.get_gains()
+        pre = self.get_preamp()
+        for i in range(nbars):
+            x = pad_l + i * (bw + gap)
+            t = i / (nbars - 1)
+            sp_idx = min(NUM_SPEC - 1, int(t * NUM_SPEC))
+            bpos = t * (NUM_BANDS - 1)
+            b0 = int(bpos)
+            b1 = min(NUM_BANDS - 1, b0 + 1)
+            eq_db = gains[b0] * (1.0 - (bpos - b0)) + gains[b1] * (bpos - b0) + pre * 0.3
+            idle = max(0.08, min(0.80, 0.32 + eq_db / 26.0))
+            lvl = max(self.spec[sp_idx], idle * 0.45)
+            bh = max(3.0, lvl * (bot_y - top_y - 6.0))
+            cr.set_source_rgba(0.32, 0.78, 0.68, 0.62)
+            cr.rectangle(x, bot_y - bh, bw, bh)
+            cr.fill()
+
+        # Courbe menthe lumineuse
+        pts = []
+        for i, g in enumerate(gains):
+            px = pad_l + (i / (NUM_BANDS - 1)) * usable_w
+            py = mid_y - (max(-12.0, min(12.0, g)) / 12.0) * half_h
+            pts.append((px, py))
+
+        def trace():
+            cr.move_to(pts[0][0], pts[0][1])
+            for i in range(len(pts) - 1):
+                p0 = pts[max(0, i - 1)]
+                p1, p2 = pts[i], pts[i + 1]
+                p3 = pts[min(len(pts) - 1, i + 2)]
+                cr.curve_to(
+                    p1[0] + (p2[0] - p0[0]) / 6.0, p1[1] + (p2[1] - p0[1]) / 6.0,
+                    p2[0] - (p3[0] - p1[0]) / 6.0, p2[1] - (p3[1] - p1[1]) / 6.0,
+                    p2[0], p2[1],
+                )
+
+        trace()
+        cr.set_source_rgba(0.55, 0.96, 0.84, 0.30)
+        cr.set_line_width(6.0)
+        cr.stroke()
+
+        trace()
+        cr.set_source_rgb(0.68, 0.98, 0.88)
+        cr.set_line_width(2.2)
+        cr.stroke()
+
+        # 10 nœuds blancs
+        for i, (px, py) in enumerate(pts):
+            cr.new_path()
+            rad = 5.5 if i == self._drag_band else 3.8
+            cr.arc(px, py, rad, 0, 2 * math.pi)
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            cr.fill()
+
+        cr.reset_clip()
+        cr.new_sub_path()
+        cr.arc(w - r, r, r, -math.pi / 2, 0)
+        cr.arc(w - r, h - r, r, 0, math.pi / 2)
+        cr.arc(r, h - r, r, math.pi / 2, math.pi)
+        cr.arc(r, r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+        cr.set_source_rgb(0.18, 0.25, 0.24)
+        cr.set_line_width(2.2)
+        cr.stroke()
+
+    def _draw_nebula(self, cr, w, h):
+        # Fond violet nuit spatial
+        cr.set_source_rgb(0.075, 0.031, 0.141)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+
+        top_y, bot_y = 26.0, h - 78.0
+        mid_y = 0.5 * (top_y + bot_y)
+        half_h = max(20.0, 0.5 * (bot_y - top_y))
+        pad_l, pad_r = 46.0, 24.0
+        usable_w = max(10.0, w - pad_l - pad_r)
+
+        # Halos nébuleuse doux en arrière-plan
+        for gx, gy, rad, col in (
+            (0.24, 0.42, 0.30, (0.18, 0.55, 0.95, 0.16)),
+            (0.62, 0.36, 0.34, (0.62, 0.25, 0.95, 0.22)),
+            (0.84, 0.48, 0.28, (0.88, 0.32, 0.85, 0.16)),
+        ):
+            rg = cairo.RadialGradient(w * gx, h * gy, 4, w * gx, h * gy, w * rad)
+            rg.add_color_stop_rgba(0.0, *col)
+            rg.add_color_stop_rgba(1.0, col[0], col[1], col[2], 0.0)
+            cr.set_source(rg)
+            cr.rectangle(0, 0, w, bot_y + 20)
+            cr.fill()
+
+        # Faisceau d'ondes soyeuses multi-couches cyan -> violet -> magenta
+        gains = self.get_gains()
+        energy = sum(self.spec) / max(1, len(self.spec))
+        wave_grad = cairo.LinearGradient(pad_l, 0, w - pad_r, 0)
+        wave_grad.add_color_stop_rgba(0.00, 0.22, 0.74, 0.97, 0.28)
+        wave_grad.add_color_stop_rgba(0.45, 0.58, 0.32, 0.98, 0.30)
+        wave_grad.add_color_stop_rgba(0.80, 0.85, 0.38, 0.95, 0.32)
+        wave_grad.add_color_stop_rgba(1.00, 0.55, 0.28, 0.92, 0.22)
+
+        n_waves = 14
+        steps = 64
+        for wi in range(n_waves):
+            wf = (wi / (n_waves - 1)) - 0.5  # -0.5 .. +0.5
+            cr.new_path()
+            for s in range(steps + 1):
+                t = s / steps
+                px = pad_l + t * usable_w
+                bp = t * (NUM_BANDS - 1)
+                b0 = int(bp)
+                b1 = min(NUM_BANDS - 1, b0 + 1)
+                eq_g = gains[b0] * (1.0 - (bp - b0)) + gains[b1] * (bp - b0)
+                base_y = mid_y - (eq_g / 12.0) * half_h * 0.85
+                sp_v = self.spec[min(NUM_SPEC - 1, int(t * NUM_SPEC))]
+                amp = (34.0 + 48.0 * sp_v + 24.0 * energy) * (0.45 + abs(wf))
+                dy = math.sin(t * 10.0 + self._phase + wi * 0.42) * amp * wf * 1.65
+                dy += math.cos(t * 5.6 - self._phase * 0.7 + wi * 0.25) * (20.0 * wf)
+                py = max(top_y - 6, min(bot_y + 8, base_y + dy))
+                if s == 0:
+                    cr.move_to(px, py)
+                else:
+                    cr.line_to(px, py)
+            cr.set_source(wave_grad)
+            cr.set_line_width(1.1)
+            cr.stroke()
+
+        # Ligne pointillée 0 dB + lignes verticales fines
+        cr.save()
+        cr.set_source_rgba(0.75, 0.65, 0.95, 0.22)
+        cr.set_line_width(1.0)
+        cr.set_dash([3.0, 4.0])
+        cr.move_to(pad_l - 6, round(mid_y) + 0.5)
+        cr.line_to(w - pad_r + 6, round(mid_y) + 0.5)
+        cr.stroke()
+        cr.restore()
+
+        pts = []
+        cr.set_source_rgba(0.75, 0.65, 0.95, 0.11)
+        cr.set_line_width(1.0)
+        for i, g in enumerate(gains):
+            px = pad_l + (i / (NUM_BANDS - 1)) * usable_w
+            py = mid_y - (max(-12.0, min(12.0, g)) / 12.0) * half_h
+            pts.append((px, py))
+            cr.new_path()
+            cr.move_to(round(px) + 0.5, top_y)
+            cr.line_to(round(px) + 0.5, bot_y + 4)
+            cr.stroke()
+
+        # Échelle dB à gauche (+12, +6, 0, -6, -12)
+        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(11.0)
+        cr.set_source_rgba(0.76, 0.68, 0.90, 0.80)
+        for db_v, lbl in ((12, "+12"), (6, "+6"), (0, "0"), (-6, "-6"), (-12, "-12")):
+            yy = mid_y - (db_v / 12.0) * half_h
+            ext = cr.text_extents(lbl)
+            cr.move_to(pad_l - 12 - ext.width, yy + ext.height * 0.35)
+            cr.show_text(lbl)
+
+        # Courbe EQ blanche lumineuse
+        def trace():
+            cr.move_to(pts[0][0], pts[0][1])
+            for i in range(len(pts) - 1):
+                p0 = pts[max(0, i - 1)]
+                p1, p2 = pts[i], pts[i + 1]
+                p3 = pts[min(len(pts) - 1, i + 2)]
+                cr.curve_to(
+                    p1[0] + (p2[0] - p0[0]) / 6.0, p1[1] + (p2[1] - p0[1]) / 6.0,
+                    p2[0] - (p3[0] - p1[0]) / 6.0, p2[1] - (p3[1] - p1[1]) / 6.0,
+                    p2[0], p2[1],
+                )
+
+        trace()
+        cr.set_source_rgba(0.82, 0.62, 1.0, 0.35)
+        cr.set_line_width(6.0)
+        cr.stroke()
+
+        trace()
+        cr.set_source_rgb(0.98, 0.96, 1.0)
+        cr.set_line_width(2.2)
+        cr.stroke()
+
+        # Nœuds + fréquences + pilules sombres encadrées (pilule active bordée violet)
+        hi_idx = self._drag_band if self._drag_band >= 0 else self._active_band
+        for i, (px, py) in enumerate(pts):
+            is_hi = (i == hi_idx)
+            if is_hi:
+                cr.new_path()
+                cr.arc(px, py, 13.0, 0, 2 * math.pi)
+                cr.set_source_rgba(0.75, 0.45, 1.0, 0.42)
+                cr.fill()
+                cr.new_path()
+                cr.arc(px, py, 6.2, 0, 2 * math.pi)
+                cr.set_source_rgb(1.0, 1.0, 1.0)
+                cr.fill()
+            else:
+                cr.new_path()
+                cr.arc(px, py, 4.4, 0, 2 * math.pi)
+                cr.set_source_rgb(1.0, 1.0, 1.0)
+                cr.fill()
+
+            # Fréquence
+            flab = BAND_LABELS[i]
+            cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(11.0)
+            ext = cr.text_extents(flab)
+            cr.set_source_rgba(0.95, 0.92, 1.0, 0.92 if is_hi else 0.78)
+            cr.move_to(px - ext.width * 0.5, bot_y + 26)
+            cr.show_text(flab)
+
+            # Pilule valeur dB
+            gv = gains[i]
+            vtxt = "0" if abs(gv) < 0.05 else (f"+{int(round(gv))}" if gv > 0 else f"-{abs(int(round(gv)))}")
+            cr.set_font_size(11.5)
+            vext = cr.text_extents(vtxt)
+            bw_b, bh_b = 40.0, 22.0
+            bx, by = px - bw_b * 0.5, bot_y + 35.0
+            rr = 5.0
+            cr.new_path()
+            cr.arc(bx + bw_b - rr, by + rr, rr, -math.pi / 2, 0)
+            cr.arc(bx + bw_b - rr, by + bh_b - rr, rr, 0, math.pi / 2)
+            cr.arc(bx + rr, by + bh_b - rr, rr, math.pi / 2, math.pi)
+            cr.arc(bx + rr, by + rr, rr, math.pi, 3 * math.pi / 2)
+            cr.close_path()
+            cr.set_source_rgba(0.24, 0.12, 0.44, 0.92) if is_hi else cr.set_source_rgba(0.14, 0.07, 0.25, 0.88)
+            cr.fill_preserve()
+            cr.set_source_rgb(0.75, 0.52, 1.0) if is_hi else cr.set_source_rgba(0.42, 0.28, 0.65, 0.65)
+            cr.set_line_width(1.6 if is_hi else 1.0)
+            cr.stroke()
+
+            cr.set_source_rgb(1.0, 1.0, 1.0) if is_hi else cr.set_source_rgba(0.84, 0.78, 0.95, 0.90)
+            cr.move_to(px - vext.width * 0.5, by + 15.0)
+            cr.show_text(vtxt)
+
+    def on_draw(self, cr, w, h):
+        style = self.theme.get("style", "modern")
+        if style == "sumi_e":
+            self._draw_sumi_e(cr, w, h)
+            return
+        if style == "studio76":
+            self._draw_studio76(cr, w, h)
+            return
+        if style == "nebula":
+            self._draw_nebula(cr, w, h)
+            return
+        r = float(self.theme.get("radius", 8))
+        cr.new_sub_path()
+        cr.arc(w - r, r, r, -math.pi / 2, 0)
+        cr.arc(w - r, h - r, r, 0, math.pi / 2)
+        cr.arc(r, h - r, r, math.pi / 2, math.pi)
+        cr.arc(r, r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+        cr.clip_preserve()
+
+        bg1 = theme_mod.hex_to_rgb(self.theme.get("spec_bg", "#171719"))
+        bg2 = theme_mod.hex_to_rgb(self.theme.get("spec_bg2", "#1f1c1f"))
+        spec_is_light = (0.299 * bg1[0] + 0.587 * bg1[1] + 0.114 * bg1[2]) > 0.55
+        grid_col = (0.0, 0.0, 0.0, 0.08) if spec_is_light else (1.0, 1.0, 1.0, 0.06)
+
+        bg = cairo.LinearGradient(0, 0, 0, h)
+        bg.add_color_stop_rgb(0.0, *bg1)
+        bg.add_color_stop_rgb(1.0, *bg2)
+        cr.set_source(bg)
+        cr.fill()
+
+        # ---------- Décors spéciaux par style ----------
+        if style == "sumi_e":
+            # Soleil rouge vermillon
+            sun = cairo.RadialGradient(w * 0.16, h * 0.28, 2, w * 0.16, h * 0.28, h * 0.22)
+            sun.add_color_stop_rgba(0.0, 0.85, 0.18, 0.14, 0.85)
+            sun.add_color_stop_rgba(0.75, 0.85, 0.22, 0.16, 0.72)
+            sun.add_color_stop_rgba(1.0, 0.85, 0.22, 0.16, 0.0)
+            cr.set_source(sun)
+            cr.arc(w * 0.16, h * 0.28, h * 0.22, 0, 2 * math.pi)
+            cr.fill()
+
+            # Montagnes sumi-e (3 plans à l'encre de Chine)
+            layers = [
+                (0.14, [(0.0, 0.72), (0.18, 0.45), (0.35, 0.58), (0.58, 0.22), (0.76, 0.48), (0.92, 0.34), (1.0, 0.55)]),
+                (0.22, [(0.0, 0.82), (0.14, 0.58), (0.28, 0.68), (0.48, 0.44), (0.68, 0.66), (0.86, 0.42), (1.0, 0.70)]),
+                (0.32, [(0.0, 0.90), (0.22, 0.75), (0.42, 0.82), (0.62, 0.72), (0.82, 0.80), (1.0, 0.65)]),
+            ]
+            for alpha, poly in layers:
+                cr.move_to(0, h)
+                for px, py in poly:
+                    cr.line_to(px * w, py * h)
+                cr.line_to(w, h)
+                cr.close_path()
+                mg = cairo.LinearGradient(0, h * 0.2, 0, h)
+                mg.add_color_stop_rgba(0.0, 0.15, 0.16, 0.17, alpha)
+                mg.add_color_stop_rgba(1.0, 0.15, 0.16, 0.17, 0.02)
+                cr.set_source(mg)
+                cr.fill()
+
+            # Quelques oiseaux en vol
+            cr.set_source_rgba(0.15, 0.15, 0.15, 0.55)
+            cr.set_line_width(1.3)
+            for bx, by, bs in ((0.29, 0.26, 5), (0.32, 0.31, 4), (0.34, 0.24, 3.5)):
+                cr.move_to(bx * w - bs, by * h)
+                cr.curve_to(bx * w - bs * 0.3, by * h - bs * 0.7, bx * w, by * h - bs * 0.2, bx * w, by * h)
+                cr.curve_to(bx * w, by * h - bs * 0.2, bx * w + bs * 0.3, by * h - bs * 0.7, bx * w + bs, by * h)
+                cr.stroke()
+
+        elif style == "steampunk":
+            if self._steam_surf is not None:
+                sw = self._steam_surf.get_width()
+                sh = self._steam_surf.get_height()
+                cr.save()
+                cr.scale(w / sw, h / sh)
+                cr.set_source_surface(self._steam_surf, 0, 0)
+                cr.paint()
+                cr.restore()
+
+        elif style == "pop_comic":
+            # Trame de points BD (halftone)
+            cr.set_source_rgba(0.0, 0.0, 0.25, 0.28)
+            for gx in range(8, int(w), 12):
+                for gy in range(8, int(h), 12):
+                    cr.arc(gx, gy, 1.8, 0, 2 * math.pi)
+                    cr.fill()
+
+        # Grille
+        cr.set_line_width(1.0)
+        if style == "crt_retro":
+            cr.set_source_rgba(0.18, 0.85, 0.38, 0.16)
+        elif style == "sumi_e":
+            cr.set_source_rgba(0.15, 0.15, 0.15, 0.12)
+        else:
+            cr.set_source_rgba(*grid_col)
         for frac in (0.25, 0.52, 0.78):
             y = round(h * frac) + 0.5
             cr.move_to(0, y)
@@ -637,47 +1014,69 @@ class SpectrumWidget(Gtk.Picture):
 
         pad_x = 12.0
         usable_w = max(10.0, w - 2 * pad_x)
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.05)
         for i in range(NUM_BANDS):
             x = pad_x + (i / (NUM_BANDS - 1)) * usable_w
             cr.move_to(round(x) + 0.5, 0)
             cr.line_to(round(x) + 0.5, h)
         cr.stroke()
 
-        # Dégradé orange -> rose -> violet
+        stops = self.theme.get("spec_stops") or [self.theme.get("accent", "#E95420"), self.theme.get("accent2", "#8A63D2")]
         grad = cairo.LinearGradient(0, 0, w, 0)
-        grad.add_color_stop_rgba(0.00, 0.91, 0.33, 0.13, 0.92)
-        grad.add_color_stop_rgba(0.48, 0.84, 0.36, 0.38, 0.88)
-        grad.add_color_stop_rgba(1.00, 0.56, 0.42, 0.85, 0.90)
+        for idx, col_hex in enumerate(stops):
+            pos = idx / max(1, len(stops) - 1)
+            rgb = theme_mod.hex_to_rgb(col_hex)
+            grad.add_color_stop_rgba(pos, rgb[0], rgb[1], rgb[2], 0.92)
 
         gap = 3.0
         bar_w = max(3.0, (usable_w - gap * (NUM_SPEC - 1)) / NUM_SPEC)
         gains = self.get_gains()
         pre = self.get_preamp()
 
-        for i in range(NUM_SPEC):
-            x = pad_x + i * (bar_w + gap)
-            t = i / (NUM_SPEC - 1)
-            band_pos = t * (NUM_BANDS - 1)
-            b0 = int(band_pos)
-            b1 = min(NUM_BANDS - 1, b0 + 1)
-            frac = band_pos - b0
-            eq_db = gains[b0] * (1.0 - frac) + gains[b1] * frac + pre * 0.4
-            idle_h = max(0.06, min(0.85, 0.30 + eq_db / 28.0))
-            lvl = max(self.spec[i], idle_h * 0.40)
-            bar_h = max(4.0, lvl * (h - 14.0))
-            y = h - bar_h - 4.0
-            cr.set_source(grad)
-            cr.rectangle(x, y, bar_w, bar_h)
-            cr.fill()
+        # Barres de spectre (masquées sur Sumi-e pour garder le paysage zen pur)
+        if style != "sumi_e":
+            for i in range(NUM_SPEC):
+                x = pad_x + i * (bar_w + gap)
+                t = i / (NUM_SPEC - 1)
+                band_pos = t * (NUM_BANDS - 1)
+                b0 = int(band_pos)
+                b1 = min(NUM_BANDS - 1, b0 + 1)
+                frac = band_pos - b0
+                eq_db = gains[b0] * (1.0 - frac) + gains[b1] * frac + pre * 0.4
+                idle_h = max(0.06, min(0.85, 0.30 + eq_db / 28.0))
+                lvl = max(self.spec[i], idle_h * (0.28 if style == "gaming" else 0.40))
+                bar_h = max(4.0, lvl * (h - 14.0))
+                y = h - bar_h - 4.0
 
-        # Effet barres segmentées
-        cr.set_source_rgba(0.09, 0.09, 0.10, 0.45)
-        cr.set_line_width(1.2)
-        for yy in range(int(h) - 8, 4, 6):
-            cr.move_to(pad_x, yy)
-            cr.line_to(w - pad_x, yy)
-        cr.stroke()
+                if style == "crt_retro":
+                    vgrad = cairo.LinearGradient(0, h, 0, 8)
+                    vgrad.add_color_stop_rgba(0.0, 0.10, 0.78, 0.32, 0.95)
+                    vgrad.add_color_stop_rgba(0.65, 0.65, 0.92, 0.18, 0.95)
+                    vgrad.add_color_stop_rgba(1.0, 0.95, 0.30, 0.15, 0.95)
+                    cr.set_source(vgrad)
+                elif style == "pop_comic":
+                    cr.set_source_rgba(0.22, 0.68, 1.0, 0.85)
+                elif style == "gaming":
+                    cr.set_source_rgba(0.55, 0.60, 0.68, 0.26)
+                else:
+                    cr.set_source(grad)
+                cr.rectangle(x, y, bar_w, bar_h)
+                cr.fill()
+
+                # Peak hold sur CRT Rétro
+                if style == "crt_retro":
+                    pk = max(self.peaks[i], lvl)
+                    py_pk = h - max(6.0, pk * (h - 14.0)) - 6.0
+                    cr.set_source_rgba(0.95, 0.95, 0.45, 0.92)
+                    cr.rectangle(x, py_pk, bar_w, 2.2)
+                    cr.fill()
+
+            # Segments LED
+            cr.set_source_rgba(bg1[0], bg1[1], bg1[2], 0.55 if style in ("crt_retro", "hifi_vintage") else 0.42)
+            cr.set_line_width(1.4)
+            for yy in range(int(h) - 8, 4, 5 if style == "crt_retro" else 6):
+                cr.move_to(pad_x, yy)
+                cr.line_to(w - pad_x, yy)
+            cr.stroke()
 
         # Points de la courbe EQ
         pts = []
@@ -700,36 +1099,101 @@ class SpectrumWidget(Gtk.Picture):
                 c2y = p2[1] - (p3[1] - p1[1]) / 6.0
                 cr.curve_to(c1x, c1y, c2x, c2y, p2[0], p2[1])
 
-        trace_curve()
-        cr.line_to(pts[-1][0], h)
-        cr.line_to(pts[0][0], h)
-        cr.close_path()
-        fill_grad = cairo.LinearGradient(0, 0, w, 0)
-        fill_grad.add_color_stop_rgba(0.0, 0.91, 0.33, 0.13, 0.18)
-        fill_grad.add_color_stop_rgba(1.0, 0.56, 0.42, 0.85, 0.18)
-        cr.set_source(fill_grad)
-        cr.fill()
+        if style not in ("crt_retro", "sumi_e", "pop_comic"):
+            trace_curve()
+            cr.line_to(pts[-1][0], h)
+            cr.line_to(pts[0][0], h)
+            cr.close_path()
+            fill_grad = cairo.LinearGradient(0, 0, w, 0)
+            for idx, col_hex in enumerate(stops):
+                pos = idx / max(1, len(stops) - 1)
+                rgb = theme_mod.hex_to_rgb(col_hex)
+                fill_grad.add_color_stop_rgba(pos, rgb[0], rgb[1], rgb[2], 0.20)
+            cr.set_source(fill_grad)
+            cr.fill()
 
-        trace_curve()
-        stroke_grad = cairo.LinearGradient(0, 0, w, 0)
-        stroke_grad.add_color_stop_rgba(0.0, 1.00, 0.52, 0.32, 0.95)
-        stroke_grad.add_color_stop_rgba(0.5, 0.96, 0.55, 0.62, 0.95)
-        stroke_grad.add_color_stop_rgba(1.0, 0.72, 0.60, 1.00, 0.95)
-        cr.set_source(stroke_grad)
-        cr.set_line_width(2.2)
-        cr.stroke()
-
-        # Nœuds interactifs sur la courbe (édition directe à la souris)
-        for i, (px, py) in enumerate(pts):
-            active = (i == self._drag_band)
-            rad = 5.5 if active else 3.8
-            cr.arc(px, py, rad, 0, 2 * math.pi)
-            cr.set_source_rgba(1.0, 0.45, 0.22, 0.95) if active else cr.set_source_rgba(1.0, 1.0, 1.0, 0.88)
-            cr.fill_preserve()
-            cr.set_source_rgba(0.12, 0.12, 0.12, 0.85)
-            cr.set_line_width(1.2)
+        # Halo lumineux sur les styles néon / gaming / hifi / steampunk
+        if style in ("synthwave", "cyber", "gaming", "hifi_vintage", "steampunk"):
+            trace_curve()
+            glow_grad = cairo.LinearGradient(0, 0, w, 0)
+            for idx, col_hex in enumerate(stops):
+                pos = idx / max(1, len(stops) - 1)
+                rgb = theme_mod.hex_to_rgb(col_hex)
+                glow_grad.add_color_stop_rgba(pos, rgb[0], rgb[1], rgb[2], 0.35)
+            cr.set_source(glow_grad)
+            cr.set_line_width(7.0)
             cr.stroke()
 
+        # Contour noir BD sur Pop Comic
+        if style == "pop_comic":
+            trace_curve()
+            cr.set_source_rgb(0.05, 0.05, 0.05)
+            cr.set_line_width(6.0)
+            cr.stroke()
+
+        # Trait principal de la courbe
+        trace_curve()
+        if style == "sumi_e":
+            cr.set_source_rgb(0.84, 0.16, 0.16)
+            cr.set_line_width(2.8)
+        elif style == "pop_comic":
+            cr.set_source_rgb(1.0, 0.84, 0.04)
+            cr.set_line_width(3.2)
+        else:
+            stroke_grad = cairo.LinearGradient(0, 0, w, 0)
+            for idx, col_hex in enumerate(stops):
+                pos = idx / max(1, len(stops) - 1)
+                rgb = theme_mod.hex_to_rgb(col_hex)
+                if not spec_is_light:
+                    rgb = tuple(min(1.0, c + 0.18) for c in rgb)
+                stroke_grad.add_color_stop_rgba(pos, rgb[0], rgb[1], rgb[2], 0.98)
+            cr.set_source(stroke_grad)
+            cr.set_line_width(2.5)
+        cr.stroke()
+
+        # Reflet vitré diagonal sur Gaming & Hi-Fi Vintage
+        if style in ("gaming", "hifi_vintage"):
+            cr.move_to(w * 0.55, 0)
+            cr.line_to(w, 0)
+            cr.line_to(w, h)
+            cr.line_to(w * 0.35, h)
+            cr.close_path()
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.04)
+            cr.fill()
+
+        # Réticules HUD aux coins sur Cyber Sci-Fi
+        if style == "cyber":
+            cr.set_source_rgba(0.0, 0.90, 1.0, 0.55)
+            cr.set_line_width(1.5)
+            for cx, cy, dx, dy in ((8, 8, 12, 12), (w - 8, 8, -12, 12), (8, h - 8, 12, -12), (w - 8, h - 8, -12, -12)):
+                cr.move_to(cx + dx, cy)
+                cr.line_to(cx, cy)
+                cr.line_to(cx, cy + dy)
+                cr.stroke()
+
+        # Nœuds interactifs sur la courbe
+        acc_rgb = theme_mod.hex_to_rgb(self.theme.get("accent", "#E95420"))
+        for i, (px, py) in enumerate(pts):
+            active = (i == self._drag_band)
+            rad = 6.0 if active else (4.6 if style in ("sumi_e", "pop_comic") else 3.8)
+            cr.arc(px, py, rad, 0, 2 * math.pi)
+            if active:
+                cr.set_source_rgba(acc_rgb[0], acc_rgb[1], acc_rgb[2], 1.0)
+            else:
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.95)
+            cr.fill_preserve()
+            if style == "sumi_e":
+                cr.set_source_rgb(0.84, 0.16, 0.16)
+                cr.set_line_width(2.0)
+            elif style == "pop_comic":
+                cr.set_source_rgb(0.05, 0.05, 0.05)
+                cr.set_line_width(2.0)
+            else:
+                cr.set_source_rgba(acc_rgb[0], acc_rgb[1], acc_rgb[2], 0.9) if spec_is_light else cr.set_source_rgba(0.12, 0.12, 0.12, 0.85)
+                cr.set_line_width(1.4)
+            cr.stroke()
+
+        # Bordure du cadre
         cr.reset_clip()
         cr.new_sub_path()
         cr.arc(w - r, r, r, -math.pi / 2, 0)
@@ -737,9 +1201,335 @@ class SpectrumWidget(Gtk.Picture):
         cr.arc(r, h - r, r, math.pi / 2, math.pi)
         cr.arc(r, r, r, math.pi, 3 * math.pi / 2)
         cr.close_path()
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.08)
-        cr.set_line_width(1.0)
+        if style == "pop_comic":
+            cr.set_source_rgb(0.06, 0.06, 0.06)
+            cr.set_line_width(2.5)
+        elif style in ("synthwave", "cyber"):
+            cr.set_source_rgba(acc_rgb[0], acc_rgb[1], acc_rgb[2], 0.55)
+            cr.set_line_width(1.5)
+        elif style == "steampunk":
+            cr.set_source_rgb(0.62, 0.49, 0.30)
+            cr.set_line_width(2.6)
+        elif style in ("hifi_vintage", "crt_retro"):
+            cr.set_source_rgba(0.25, 0.25, 0.25, 0.65)
+            cr.set_line_width(2.0)
+        else:
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.08)
+            cr.set_line_width(1.0)
         cr.stroke()
+
+
+class SteampunkVent(Gtk.Picture):
+    """Grille de ventilation métallique rétro avec 2 tubes rougeoyants derrière (topbar Steampunk)."""
+    def __init__(self):
+        super().__init__()
+        self.set_size_request(180, 38)
+        self.set_can_shrink(False)
+        w, h = 180, 38
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        cr = cairo.Context(surf)
+        # Fond métal brossé sombre + cadre laiton
+        cr.rectangle(0, 0, w, h)
+        g = cairo.LinearGradient(0, 0, 0, h)
+        g.add_color_stop_rgb(0.0, 0.22, 0.18, 0.14)
+        g.add_color_stop_rgb(1.0, 0.13, 0.10, 0.08)
+        cr.set_source(g)
+        cr.fill()
+        # 2 lueurs orange chaudes derrière les fentes
+        for gx in (w * 0.33, w * 0.67):
+            rg = cairo.RadialGradient(gx, h * 0.65, 2, gx, h * 0.65, 28)
+            rg.add_color_stop_rgba(0.0, 1.0, 0.58, 0.15, 0.85)
+            rg.add_color_stop_rgba(1.0, 1.0, 0.35, 0.05, 0.0)
+            cr.set_source(rg)
+            cr.arc(gx, h * 0.65, 28, 0, 2 * math.pi)
+            cr.fill()
+        # Fentes verticales d'aération
+        for x in range(14, w - 12, 10):
+            cr.new_path()
+            cr.rectangle(x, 6, 4.5, h - 12)
+            cr.set_source_rgba(0.05, 0.04, 0.03, 0.78)
+            cr.fill()
+        # Cadre laiton + 4 petites vis
+        cr.new_path()
+        cr.rectangle(1, 1, w - 2, h - 2)
+        cr.set_source_rgb(0.55, 0.44, 0.27)
+        cr.set_line_width(1.6)
+        cr.stroke()
+        for vx, vy in ((6, 6), (w - 6, 6), (6, h - 6), (w - 6, h - 6)):
+            cr.new_path()
+            cr.arc(vx, vy, 2.2, 0, 2 * math.pi)
+            cr.set_source_rgb(0.68, 0.56, 0.36)
+            cr.fill()
+        surf.flush()
+        tex = Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surf.get_data())), surf.get_stride())
+        self.set_paintable(tex)
+
+
+# ==================== WIDGETS STUDIO 76 (VU-MÈTRES + POTENTIOMÈTRES) ====================
+
+class Studio76Badge(Gtk.Picture):
+    """Logo 'S T U D I O  7 6 ///' avec les 3 bandes diagonales vintage."""
+    def __init__(self):
+        super().__init__()
+        self.set_size_request(190, 32)
+        self.set_can_shrink(False)
+        w, h = 190, 32
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        cr = cairo.Context(surf)
+        cr.select_font_face("Sans", cairo.FONT_SLANT_ITALIC, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(14.5)
+        cr.set_source_rgb(0.09, 0.14, 0.15)
+        cr.move_to(6, 22)
+        cr.show_text("S T U D I O   7 6")
+        # 3 bandes diagonales vert-canard, moutarde, rouge
+        stripes = [(146, (0.05, 0.30, 0.31)), (158, (0.90, 0.65, 0.20)), (170, (0.85, 0.22, 0.12))]
+        for sx, col in stripes:
+            cr.new_path()
+            cr.move_to(sx, h - 4)
+            cr.line_to(sx + 8, h - 4)
+            cr.line_to(sx + 18, 4)
+            cr.line_to(sx + 10, 4)
+            cr.close_path()
+            cr.set_source_rgb(*col)
+            cr.fill()
+        surf.flush()
+        tex = Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surf.get_data())), surf.get_stride())
+        self.set_paintable(tex)
+
+
+class AnalogVUMeter(Gtk.Picture):
+    """Double VU-mètre analogique vintage à aiguilles G / D animé en temps réel."""
+    def __init__(self):
+        super().__init__()
+        self.set_size_request(260, 84)
+        self.set_hexpand(True)
+        self.set_can_shrink(True)
+        self.set_content_fit(Gtk.ContentFit.FILL)
+        self.val_l = 0.22
+        self.val_r = 0.20
+        self.render_frame()
+
+    def update_levels(self, lvl_l, lvl_r):
+        # Balistique VU douce
+        self.val_l = 0.45 * lvl_l + 0.55 * self.val_l
+        self.val_r = 0.45 * lvl_r + 0.55 * self.val_r
+        self.render_frame()
+
+    def render_frame(self):
+        w, h = 280, 86
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        cr = cairo.Context(surf)
+
+        # Cadre sombre vert-canard/anthracite arrondi
+        r = 7.0
+        cr.new_sub_path()
+        cr.arc(w - r, r, r, -math.pi / 2, 0)
+        cr.arc(w - r, h - r, r, 0, math.pi / 2)
+        cr.arc(r, h - r, r, math.pi / 2, math.pi)
+        cr.arc(r, r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+        cr.set_source_rgb(0.08, 0.16, 0.18)
+        cr.fill()
+
+        # Deux cadrans G et D
+        mw = (w - 22) / 2.0
+        mh = h - 16
+        for idx, (lbl, val) in enumerate((("G", self.val_l), ("D", self.val_r))):
+            mx = 8 + idx * (mw + 6)
+            my = 8
+            # Fond ambré chaud rétro
+            cr.new_path()
+            cr.rectangle(mx, my, mw, mh)
+            g = cairo.LinearGradient(mx, my, mx, my + mh)
+            g.add_color_stop_rgb(0.0, 0.98, 0.90, 0.68)
+            g.add_color_stop_rgb(1.0, 0.94, 0.80, 0.52)
+            cr.set_source(g)
+            cr.fill()
+
+            # Arc d'échelle (-20 à +3 dB)
+            cx = mx + mw * 0.5
+            cy = my + mh + 12
+            rad = mh * 0.84
+            a_start = -math.pi * 0.77
+            a_zero = -math.pi * 0.34
+            a_end = -math.pi * 0.22
+
+            cr.new_path()
+            cr.arc(cx, cy, rad, a_start, a_zero)
+            cr.set_source_rgb(0.15, 0.15, 0.15)
+            cr.set_line_width(1.6)
+            cr.stroke()
+
+            cr.new_path()
+            cr.arc(cx, cy, rad, a_zero, a_end)
+            cr.set_source_rgb(0.85, 0.20, 0.12)
+            cr.set_line_width(3.0)
+            cr.stroke()
+
+            # Petits ticks + labels (-20, -10, -7, -5, -3, 0, +3)
+            cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(7.5)
+            for frac, ttxt, is_red in (
+                (0.0, "-20", False), (0.22, "-10", False), (0.38, "-7", False),
+                (0.52, "-5", False), (0.66, "-3", False), (0.80, "0", False), (0.98, "+3", True),
+            ):
+                ang = a_start + frac * (a_end - a_start)
+                x0, y0 = cx + math.cos(ang) * (rad - 3), cy + math.sin(ang) * (rad - 3)
+                x1, y1 = cx + math.cos(ang) * (rad + 4), cy + math.sin(ang) * (rad + 4)
+                cr.new_path()
+                cr.move_to(x0, y0)
+                cr.line_to(x1, y1)
+                cr.set_source_rgb(0.85, 0.20, 0.12) if is_red else cr.set_source_rgb(0.15, 0.15, 0.15)
+                cr.set_line_width(1.2)
+                cr.stroke()
+                tx = cx + math.cos(ang) * (rad + 11)
+                ty = cy + math.sin(ang) * (rad + 11)
+                ext = cr.text_extents(ttxt)
+                cr.move_to(tx - ext.width * 0.5, ty + 2)
+                cr.show_text(ttxt)
+
+            # Lettre G / D en bas à gauche
+            cr.set_font_size(11.0)
+            cr.set_source_rgb(0.12, 0.16, 0.17)
+            cr.move_to(mx + 8, my + mh - 7)
+            cr.show_text(lbl)
+
+            # Aiguille noire animée
+            v_clamped = max(0.0, min(1.0, val))
+            ang_n = a_start + v_clamped * (a_end - a_start)
+            nx = cx + math.cos(ang_n) * (rad + 2)
+            ny = cy + math.sin(ang_n) * (rad + 2)
+            cr.save()
+            cr.rectangle(mx, my, mw, mh)
+            cr.clip()
+            cr.new_path()
+            cr.move_to(cx, cy)
+            cr.line_to(nx, ny)
+            cr.set_source_rgb(0.10, 0.10, 0.10)
+            cr.set_line_width(1.8)
+            cr.stroke()
+            cr.new_path()
+            cr.arc(cx, my + mh, 6.0, math.pi, 0)
+            cr.set_source_rgb(0.12, 0.14, 0.15)
+            cr.fill()
+            cr.restore()
+
+        surf.flush()
+        tex = Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surf.get_data())), surf.get_stride())
+        self.set_paintable(tex)
+
+
+class RotaryKnob(Gtk.Picture):
+    """Potentiomètre rotatif aluminium brossé Studio 76 (glisser haut/bas ou molette)."""
+    def __init__(self, vmin, vmax, value, size=86, ring_ticks=True, on_change=None):
+        super().__init__()
+        self.vmin = float(vmin)
+        self.vmax = float(vmax)
+        self.value = float(value)
+        self.ksize = int(size)
+        self.ring_ticks = ring_ticks
+        self.on_change = on_change
+        self.set_size_request(self.ksize, self.ksize)
+        self.set_can_shrink(False)
+        self._drag_val = self.value
+
+        drag = Gtk.GestureDrag()
+        drag.connect("drag-begin", self._on_drag_begin)
+        drag.connect("drag-update", self._on_drag_update)
+        self.add_controller(drag)
+
+        scroll = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.VERTICAL)
+        scroll.connect("scroll", self._on_scroll)
+        self.add_controller(scroll)
+        self.render_frame()
+
+    def set_value(self, val):
+        nv = max(self.vmin, min(self.vmax, float(val)))
+        if abs(nv - self.value) > 1e-4:
+            self.value = nv
+            self.render_frame()
+
+    def _emit(self, nv):
+        nv = max(self.vmin, min(self.vmax, float(nv)))
+        if abs(nv - self.value) > 1e-4:
+            self.value = nv
+            self.render_frame()
+            if self.on_change:
+                self.on_change(self.value)
+
+    def _on_drag_begin(self, _g, _x, _y):
+        self._drag_val = self.value
+
+    def _on_drag_update(self, _g, _ox, oy):
+        span = self.vmax - self.vmin
+        self._emit(self._drag_val - (oy / 130.0) * span)
+
+    def _on_scroll(self, _c, _dx, dy):
+        step = (self.vmax - self.vmin) * 0.04
+        self._emit(self.value - dy * step)
+        return True
+
+    def render_frame(self):
+        s = self.ksize
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, s, s)
+        cr = cairo.Context(surf)
+        cx = cy = s * 0.5
+        a0 = math.radians(135)
+        a1 = math.radians(405)
+        frac = (self.value - self.vmin) / max(1e-6, self.vmax - self.vmin)
+
+        # Couronne de graduations autour du potentiomètre
+        n_ticks = 25 if self.ring_ticks else 15
+        r_in = s * 0.39
+        r_out = s * 0.47
+        for i in range(n_ticks):
+            tf = i / (n_ticks - 1)
+            ang = a0 + tf * (a1 - a0)
+            cr.new_path()
+            cr.move_to(cx + math.cos(ang) * r_in, cy + math.sin(ang) * r_in)
+            cr.line_to(cx + math.cos(ang) * r_out, cy + math.sin(ang) * r_out)
+            if self.ring_ticks and tf <= frac:
+                cr.set_source_rgb(0.85, 0.22, 0.12) if tf > 0.82 else cr.set_source_rgb(0.06, 0.31, 0.33)
+                cr.set_line_width(2.0)
+            else:
+                cr.set_source_rgba(0.35, 0.34, 0.30, 0.45)
+                cr.set_line_width(1.2)
+            cr.stroke()
+
+        # Ombre portée du bouton
+        kr = s * 0.34
+        cr.new_path()
+        cr.arc(cx + 1.5, cy + 3.0, kr, 0, 2 * math.pi)
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.28)
+        cr.fill()
+
+        # Corps aluminium brossé (dégradé métallique)
+        cr.new_path()
+        cr.arc(cx, cy, kr, 0, 2 * math.pi)
+        g = cairo.LinearGradient(cx - kr, cy - kr, cx + kr, cy + kr)
+        g.add_color_stop_rgb(0.0, 0.96, 0.94, 0.90)
+        g.add_color_stop_rgb(0.35, 0.78, 0.75, 0.69)
+        g.add_color_stop_rgb(0.55, 0.93, 0.91, 0.86)
+        g.add_color_stop_rgb(1.0, 0.64, 0.61, 0.56)
+        cr.set_source(g)
+        cr.fill_preserve()
+        cr.set_source_rgb(0.45, 0.43, 0.39)
+        cr.set_line_width(1.4)
+        cr.stroke()
+
+        # Ligne repère noire sur le bouton
+        ang_v = a0 + frac * (a1 - a0)
+        cr.new_path()
+        cr.move_to(cx + math.cos(ang_v) * (kr * 0.25), cy + math.sin(ang_v) * (kr * 0.25))
+        cr.line_to(cx + math.cos(ang_v) * (kr * 0.88), cy + math.sin(ang_v) * (kr * 0.88))
+        cr.set_source_rgb(0.10, 0.14, 0.15)
+        cr.set_line_width(2.4)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.stroke()
+
+        surf.flush()
+        tex = Gdk.MemoryTexture.new(s, s, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surf.get_data())), surf.get_stride())
+        self.set_paintable(tex)
 
 
 # ==================== SYSTEM TRAY UBUNTU (D-Bus StatusNotifierItem) ====================
@@ -980,6 +1770,9 @@ class BetterCallSoundApp(Adw.Application):
 
         self.system_wide = True
         self.presets = {k: dict(v) for k, v in DEFAULT_PRESETS.items()}
+        self.themes = theme_mod.load_all_themes()
+        self.theme_name = "Ubuntu Dark (Défaut)"
+        self.css_provider = None
         self.auto_profiles_enabled = False
         self.auto_rules = [dict(r) for r in DEFAULT_AUTO_RULES]
         self._last_auto_preset = None
@@ -1129,6 +1922,14 @@ class BetterCallSoundApp(Adw.Application):
         )
         if hasattr(self, "spectrum"):
             self.spectrum.queue_draw()
+        if hasattr(self, "s76_spectrum"):
+            self._sync_studio76_ui()
+        if hasattr(self, "comic_spectrum"):
+            self._sync_comic_ui()
+        if hasattr(self, "neb_spectrum"):
+            self._sync_nebula_ui()
+        if hasattr(self, "win_spectrum"):
+            self._sync_winamp_ui()
         if self.tray:
             self.tray.notify_updated()
         self.schedule_save()
@@ -1167,7 +1968,19 @@ class BetterCallSoundApp(Adw.Application):
     def tick_telemetry(self):
         gr_db, mic_db, gate_open, spec = self.dsp.read_telemetry()
         if self.win and self.win.is_visible():
-            self.spectrum.tick(spec)
+            if hasattr(self, "s76_view") and self.s76_view.is_visible():
+                self.s76_spectrum.tick(spec)
+                l_lvl = min(1.0, (sum(spec[:18]) / 18.0) * 1.65)
+                r_lvl = min(1.0, (sum(spec[12:]) / max(1, len(spec[12:]))) * 1.65)
+                self.s76_vu.update_levels(l_lvl, r_lvl)
+            elif hasattr(self, "comic_view") and self.comic_view.is_visible():
+                self.comic_spectrum.tick(spec)
+            elif hasattr(self, "neb_view") and self.neb_view.is_visible():
+                self.neb_spectrum.tick(spec)
+            elif hasattr(self, "win_view") and self.win_view.is_visible():
+                self.win_spectrum.tick(spec)
+            else:
+                self.spectrum.tick(spec)
             # GR Meter (0 .. 18 dB)
             gr_frac = max(0.0, min(1.0, gr_db / 18.0))
             self.gr_bar.set_fraction(gr_frac)
@@ -1218,6 +2031,7 @@ class BetterCallSoundApp(Adw.Application):
             mic_gain=round(self.mic_gain_scale.get_value(), 1),
             auto_profiles_enabled=self.auto_profiles_enabled,
             auto_rules=self.auto_rules,
+            theme=self.theme_name,
         )
         with open(SETTINGS_PATH, "w") as f:
             json.dump(data, f, indent=2)
@@ -1233,6 +2047,8 @@ class BetterCallSoundApp(Adw.Application):
                 self.auto_profiles_enabled = bool(d["auto_profiles_enabled"])
             if isinstance(d.get("auto_rules"), list):
                 self.auto_rules = d["auto_rules"]
+            if d.get("theme") in self.themes:
+                self.theme_name = d["theme"]
             if len(d.get("gains", [])) == NUM_BANDS:
                 d.setdefault("lim_str", 72)
                 d.setdefault("balance", 0)
@@ -1465,6 +2281,22 @@ class BetterCallSoundApp(Adw.Application):
             self.master_scale.set_value(vol)
             self.master_val.set_text(f"{vol} %")
             self._update_mute_btn(self.master_mute_btn, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+            if hasattr(self, "s76_vol_knob"):
+                self.s76_vol_knob.set_value(vol)
+                self.s76_vol_lcd.set_text(f"{vol} %")
+                self._update_mute_btn(self.s76_out_mute, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+            if hasattr(self, "comic_vol_scale"):
+                self.comic_vol_scale.set_value(vol)
+                self.comic_vol_val.set_text(f"{vol} %")
+                self._update_mute_btn(self.comic_out_mute, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+            if hasattr(self, "neb_vol_scale"):
+                self.neb_vol_scale.set_value(vol)
+                self.neb_vol_val.set_text(f"{vol} %")
+                self._update_mute_btn(self.neb_out_mute, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+            if hasattr(self, "win_vol_scale"):
+                self.win_vol_scale.set_value(vol)
+                self.win_vol_val.set_text(f"{vol} %")
+                self._update_mute_btn(self.win_out_mute, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
 
             mvol, mmuted = get_node_volume(self._current_source_id())
             for sc, vl, mb in (
@@ -1474,6 +2306,22 @@ class BetterCallSoundApp(Adw.Application):
                 sc.set_value(mvol)
                 vl.set_text(f"{mvol} %")
                 self._update_mute_btn(mb, mmuted, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+            if hasattr(self, "s76_mic_scale"):
+                self.s76_mic_scale.set_value(mvol)
+                self.s76_mic_val.set_text(f"{mvol} %")
+                self._update_mute_btn(self.s76_mic_mute, mmuted, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+            if hasattr(self, "comic_mic_scale"):
+                self.comic_mic_scale.set_value(mvol)
+                self.comic_mic_val.set_text(f"{mvol} %")
+                self._update_mute_btn(self.comic_mic_mute, mmuted, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+            if hasattr(self, "neb_mic_scale"):
+                self.neb_mic_scale.set_value(mvol)
+                self.neb_mic_val.set_text(f"{mvol} %")
+                self._update_mute_btn(self.neb_mic_mute, mmuted, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+            if hasattr(self, "win_mic_scale"):
+                self.win_mic_scale.set_value(mvol)
+                self.win_mic_val.set_text(f"{mvol} %")
+                self._update_mute_btn(self.win_mic_mute, mmuted, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
             self.loading = False
 
         # 3) Mixeur par application (mise à jour si visible)
@@ -1640,6 +2488,351 @@ class BetterCallSoundApp(Adw.Application):
                 else:
                     sh("wpctl", "set-default", str(nid))
 
+    # ---------- Système de Thèmes & Studio de création ----------
+    def apply_theme(self, theme_or_name, save=True):
+        if isinstance(theme_or_name, str):
+            t = self.themes.get(theme_or_name) or theme_mod.BUILTIN_THEMES["Ubuntu Dark (Défaut)"]
+            self.theme_name = theme_or_name if theme_or_name in self.themes else "Ubuntu Dark (Défaut)"
+        else:
+            t = theme_or_name
+        scheme = Adw.ColorScheme.FORCE_LIGHT if t.get("mode") == "light" else Adw.ColorScheme.FORCE_DARK
+        Adw.StyleManager.get_default().set_color_scheme(scheme)
+        css = theme_mod.build_theme_css(t)
+        if self.css_provider is None:
+            self.css_provider = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_display(
+                Gdk.Display.get_default(), self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        self.css_provider.load_from_data(css.encode("utf-8"))
+        if hasattr(self, "spectrum"):
+            self.spectrum.set_theme(t)
+            is_sumi = (t.get("style") == "sumi_e")
+            is_s76 = (t.get("style") == "studio76")
+            is_comic = (t.get("style") == "pop_comic")
+            is_neb = (t.get("style") == "nebula")
+            is_steam = (t.get("style") == "steampunk")
+            is_win = (t.get("style") == "crt_retro" and self.theme_name == "Winamp CRT Retro")
+            self.spectrum.set_size_request(-1, 355 if is_sumi else (175 if is_steam else 136))
+            self.spectrum.set_vexpand(is_sumi)
+            if hasattr(self, "steam_vent"):
+                self.steam_vent.set_visible(is_steam)
+            if hasattr(self, "s76_view") and hasattr(self, "comic_view") and hasattr(self, "neb_view") and hasattr(self, "win_view") and hasattr(self, "std_eq_page"):
+                self.s76_view.set_visible(is_s76)
+                self.comic_view.set_visible(is_comic)
+                self.neb_view.set_visible(is_neb)
+                self.win_view.set_visible(is_win)
+                self.std_eq_page.set_visible(not is_s76 and not is_comic and not is_neb and not is_win)
+                if is_s76:
+                    self.s76_spectrum.set_theme(t)
+                    self._sync_studio76_ui()
+                elif is_comic:
+                    self.comic_spectrum.set_theme(t)
+                    self._sync_comic_ui()
+                elif is_neb:
+                    self.neb_spectrum.set_theme(t)
+                    self._sync_nebula_ui()
+                elif is_win:
+                    self.win_spectrum.set_theme(t)
+                    self._sync_winamp_ui()
+            if hasattr(self, "eq_area"):
+                self.eq_area.set_visible(not is_sumi)
+            if hasattr(self, "sumi_badge"):
+                self.sumi_badge.set_visible(is_sumi)
+            if hasattr(self, "logo_widget"):
+                self.logo_widget.set_visible(not is_sumi)
+            if hasattr(self, "bal_row"):
+                self.bal_row.set_visible(not is_sumi)
+        if save:
+            self.schedule_save()
+
+    def open_theme_studio(self, *_):
+        self.themes = theme_mod.load_all_themes()
+        twin = Adw.Window(transient_for=self.win, modal=False, title="Studio de Thèmes — Better Call Sound")
+        twin.set_default_size(780, 620)
+        root_b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        twin.set_content(root_b)
+
+        hb = Adw.HeaderBar()
+        hb.set_title_widget(Gtk.Label(label="Studio de Thèmes"))
+        root_b.append(hb)
+
+        split = Gtk.Box(spacing=14, margin_top=14, margin_bottom=14, margin_start=14, margin_end=14, vexpand=True)
+        root_b.append(split)
+
+        # Colonne gauche : liste cliquable de tous les thèmes (aperçu instantané)
+        left_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        left_col.set_size_request(250, -1)
+        lt = Gtk.Label(label="Thèmes disponibles (clic = aperçu)", xalign=0)
+        lt.add_css_class("dim-text")
+        left_col.append(lt)
+
+        lsc = Gtk.ScrolledWindow(vexpand=True)
+        listbox = Gtk.ListBox()
+        listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        lsc.set_child(listbox)
+        left_col.append(lsc)
+
+        io_btns = Gtk.Box(spacing=6)
+        imp_b = Gtk.Button(label="Importer")
+        imp_b.add_css_class("za-btn")
+        exp_b = Gtk.Button(label="Exporter")
+        exp_b.add_css_class("za-btn")
+        io_btns.append(imp_b)
+        io_btns.append(exp_b)
+        left_col.append(io_btns)
+        split.append(left_col)
+
+        # Colonne droite : Éditeur / Créateur de thème en temps réel
+        right_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
+        right_col.add_css_class("io-panel")
+        rt = Gtk.Label(label="Créer ou personnaliser un thème", xalign=0)
+        rt.add_css_class("eq-title")
+        right_col.append(rt)
+
+        name_row = Gtk.Box(spacing=8)
+        name_row.append(Gtk.Label(label="Nom", width_chars=10, xalign=0))
+        name_entry = Gtk.Entry(text=self.theme_name, hexpand=True)
+        name_row.append(name_entry)
+        right_col.append(name_row)
+
+        mode_row = Gtk.Box(spacing=8)
+        mode_row.append(Gtk.Label(label="Mode", width_chars=10, xalign=0))
+        mode_dd = Gtk.DropDown.new_from_strings(["Sombre (Dark)", "Clair (Light)"])
+        mode_row.append(mode_dd)
+        right_col.append(mode_row)
+
+        style_keys = list(theme_mod.STYLE_NAMES.keys())
+        style_row = Gtk.Box(spacing=8)
+        style_row.append(Gtk.Label(label="Style", width_chars=10, xalign=0))
+        style_dd = Gtk.DropDown.new_from_strings([theme_mod.STYLE_NAMES[k] for k in style_keys])
+        style_dd.set_hexpand(True)
+        style_row.append(style_dd)
+        right_col.append(style_row)
+
+        # 6 ColorDialogButtons
+        color_fields = [
+            ("bg", "Fond principal"),
+            ("panel_bg", "Panneaux / cartes"),
+            ("header_bg", "Barre de titre"),
+            ("accent", "Accent 1 (sliders)"),
+            ("accent2", "Accent 2 (dégradé)"),
+            ("spec_bg", "Fond du spectre"),
+        ]
+        color_btns = {}
+        color_grid = Gtk.Grid(column_spacing=12, row_spacing=8, margin_top=4)
+        cdlg = Gtk.ColorDialog()
+        for idx, (key, label) in enumerate(color_fields):
+            r_i, c_i = divmod(idx, 2)
+            cell = Gtk.Box(spacing=8, hexpand=True)
+            lbl = Gtk.Label(label=label, xalign=0, hexpand=True)
+            lbl.add_css_class("dim-text")
+            cbtn = Gtk.ColorDialogButton(dialog=cdlg)
+            color_btns[key] = cbtn
+            cell.append(lbl)
+            cell.append(cbtn)
+            color_grid.attach(cell, c_i, r_i, 1, 1)
+        right_col.append(color_grid)
+
+        # Arrondi & épaisseur bordure
+        rad_row = Gtk.Box(spacing=8)
+        rad_row.append(Gtk.Label(label="Arrondi", width_chars=10, xalign=0))
+        rad_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 16, 1)
+        rad_scale.set_hexpand(True)
+        rad_scale.set_draw_value(True)
+        rad_row.append(rad_scale)
+        right_col.append(rad_row)
+
+        bw_row = Gtk.Box(spacing=8)
+        bw_row.append(Gtk.Label(label="Bordures", width_chars=10, xalign=0))
+        bw_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 3, 1)
+        bw_scale.set_hexpand(True)
+        bw_scale.set_draw_value(True)
+        bw_row.append(bw_scale)
+        right_col.append(bw_row)
+
+        right_col.append(Gtk.Box(vexpand=True))
+
+        hint = Gtk.Label(
+            label=f"Astuce : les thèmes créés sont enregistrés en JSON dans {theme_mod.USER_THEMES_DIR}",
+            xalign=0, wrap=True,
+        )
+        hint.add_css_class("db-label")
+        right_col.append(hint)
+
+        act_row = Gtk.Box(spacing=8)
+        save_t_btn = Gtk.Button(label="Enregistrer ce thème")
+        save_t_btn.add_css_class("za-btn")
+        save_t_btn.add_css_class("applied")
+        del_t_btn = Gtk.Button(label="Supprimer")
+        del_t_btn.add_css_class("za-btn")
+        act_row.append(save_t_btn)
+        act_row.append(del_t_btn)
+        right_col.append(act_row)
+        split.append(right_col)
+
+        editor_busy = [False]
+        draft = [dict(self.themes.get(self.theme_name, theme_mod.BUILTIN_THEMES["Ubuntu Dark (Défaut)"]))]
+
+        def rgba_to_hex(rgba):
+            return "#{:02x}{:02x}{:02x}".format(
+                int(round(rgba.red * 255)),
+                int(round(rgba.green * 255)),
+                int(round(rgba.blue * 255)),
+            )
+
+        def set_btn_hex(btn, hx):
+            c = Gdk.RGBA()
+            c.parse(hx)
+            btn.set_rgba(c)
+
+        def load_into_editor(name, tdict):
+            editor_busy[0] = True
+            draft[0] = dict(tdict)
+            name_entry.set_text(name)
+            mode_dd.set_selected(1 if tdict.get("mode") == "light" else 0)
+            st_key = tdict.get("style", "modern")
+            style_dd.set_selected(style_keys.index(st_key) if st_key in style_keys else 0)
+            for k, b in color_btns.items():
+                set_btn_hex(b, tdict.get(k, "#252525"))
+            rad_scale.set_value(tdict.get("radius", 8))
+            bw_scale.set_value(tdict.get("border_width", 1))
+            del_t_btn.set_sensitive(name not in theme_mod.BUILTIN_THEMES)
+            editor_busy[0] = False
+
+        def build_draft_from_editor():
+            t = dict(draft[0])
+            is_light = (mode_dd.get_selected() == 1)
+            t["mode"] = "light" if is_light else "dark"
+            t["style"] = style_keys[style_dd.get_selected()]
+            for k, b in color_btns.items():
+                t[k] = rgba_to_hex(b.get_rgba())
+            t["bar_bg"] = t["panel_bg"]
+            t["spec_bg2"] = t["spec_bg"]
+            t["text"] = "#1c1c1c" if is_light else "#f0f0f0"
+            t["text_dim"] = "#555555" if is_light else "#a4a4a4"
+            t["border"] = "#c8c8c8" if is_light else "#383838"
+            t["btn_bg"] = "#e8e8e8" if is_light else "#343434"
+            t["btn_hover"] = "#dadada" if is_light else "#444444"
+            t["trough"] = "#c5c5c5" if is_light else "#464646"
+            t["spec_stops"] = [t["accent"], t["accent2"]]
+            t["radius"] = int(rad_scale.get_value())
+            t["border_width"] = int(bw_scale.get_value())
+            return t
+
+        def on_editor_change(*_):
+            if editor_busy[0]:
+                return
+            t = build_draft_from_editor()
+            draft[0] = t
+            self.apply_theme(t, save=False)
+
+        mode_dd.connect("notify::selected", on_editor_change)
+        style_dd.connect("notify::selected", on_editor_change)
+        rad_scale.connect("value-changed", on_editor_change)
+        bw_scale.connect("value-changed", on_editor_change)
+        for b in color_btns.values():
+            b.connect("notify::rgba", on_editor_change)
+
+        def rebuild_list(select_name=None):
+            self.themes = theme_mod.load_all_themes()
+            ch = listbox.get_first_child()
+            while ch:
+                nx = ch.get_next_sibling()
+                listbox.remove(ch)
+                ch = nx
+            target_row = None
+            for tname, tdata in self.themes.items():
+                row = Gtk.ListBoxRow()
+                row._theme_name = tname
+                rbox = Gtk.Box(spacing=8, margin_top=6, margin_bottom=6, margin_start=8, margin_end=8)
+                dot = Gtk.Label(label="●")
+                dot.set_markup(f'<span foreground="{tdata["accent"]}">●</span>')
+                rbox.append(dot)
+                lbl = Gtk.Label(label=tname, xalign=0, hexpand=True)
+                rbox.append(lbl)
+                tag = Gtk.Label(label="Clair" if tdata.get("mode") == "light" else "Sombre")
+                tag.add_css_class("db-label")
+                rbox.append(tag)
+                row.set_child(rbox)
+                listbox.append(row)
+                if tname == (select_name or self.theme_name):
+                    target_row = row
+            if target_row:
+                listbox.select_row(target_row)
+
+        def on_row_selected(_lb, row):
+            if not row:
+                return
+            tname = row._theme_name
+            if tname in self.themes:
+                self.apply_theme(tname, save=True)
+                load_into_editor(tname, self.themes[tname])
+
+        listbox.connect("row-selected", on_row_selected)
+
+        def on_save_theme(*_):
+            nm = name_entry.get_text().strip() or "Mon Thème"
+            t = build_draft_from_editor()
+            theme_mod.save_user_theme(nm, t)
+            self.themes = theme_mod.load_all_themes()
+            self.apply_theme(nm, save=True)
+            rebuild_list(nm)
+            save_t_btn.set_label("Enregistré ✓")
+            GLib.timeout_add(1200, lambda: (save_t_btn.set_label("Enregistrer ce thème"), False)[1])
+
+        def on_del_theme(*_):
+            nm = name_entry.get_text().strip()
+            if nm not in theme_mod.BUILTIN_THEMES and theme_mod.delete_user_theme(nm):
+                self.themes = theme_mod.load_all_themes()
+                self.apply_theme("Ubuntu Dark (Défaut)", save=True)
+                rebuild_list("Ubuntu Dark (Défaut)")
+
+        def on_exp_theme(*_):
+            dlg = Gtk.FileDialog(title="Exporter le thème (.json)")
+            dlg.set_initial_name(f"{theme_mod.slugify(name_entry.get_text())}.json")
+
+            def done(d, res):
+                try:
+                    f = d.save_finish(res)
+                    if f:
+                        payload = dict(draft[0])
+                        payload["name"] = name_entry.get_text().strip() or "Mon Thème"
+                        with open(f.get_path(), "w", encoding="utf-8") as out:
+                            json.dump(payload, out, indent=2, ensure_ascii=False)
+                except Exception:
+                    pass
+
+            dlg.save(twin, None, done)
+
+        def on_imp_theme(*_):
+            dlg = Gtk.FileDialog(title="Importer un thème (.json)")
+
+            def done(d, res):
+                try:
+                    f = d.open_finish(res)
+                    if f:
+                        with open(f.get_path(), encoding="utf-8") as inp:
+                            loaded = json.load(inp)
+                        if isinstance(loaded, dict) and "bg" in loaded and "accent" in loaded:
+                            nm = loaded.get("name") or os.path.splitext(os.path.basename(f.get_path()))[0]
+                            theme_mod.save_user_theme(nm, loaded)
+                            self.themes = theme_mod.load_all_themes()
+                            self.apply_theme(nm, save=True)
+                            rebuild_list(nm)
+                except Exception:
+                    pass
+
+            dlg.open(twin, None, done)
+
+        save_t_btn.connect("clicked", on_save_theme)
+        del_t_btn.connect("clicked", on_del_theme)
+        exp_b.connect("clicked", on_exp_theme)
+        imp_b.connect("clicked", on_imp_theme)
+
+        rebuild_list(self.theme_name)
+        load_into_editor(self.theme_name, self.themes.get(self.theme_name, theme_mod.BUILTIN_THEMES["Ubuntu Dark (Défaut)"]))
+        twin.present()
+
     # ---------- Fenêtre Paramètres (Autostart Ubuntu + Profils auto par application) ----------
     def is_autostart_enabled(self):
         return os.path.exists(AUTOSTART_PATH)
@@ -1765,6 +2958,34 @@ X-GNOME-Autostart-enabled=true
 
         swin.present()
 
+    def _make_fixed_dropdown(self, strings, width_px=245, max_chars=26):
+        dd = Gtk.DropDown.new_from_strings(strings)
+        dd.set_size_request(width_px, -1)
+        dd.set_hexpand(False)
+
+        btn_factory = Gtk.SignalListItemFactory()
+        def _setup_btn(_f, item):
+            lbl = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=max_chars, width_chars=max_chars)
+            item.set_child(lbl)
+        def _bind_btn(_f, item):
+            obj = item.get_item()
+            item.get_child().set_text(obj.get_string() if obj else "")
+        btn_factory.connect("setup", _setup_btn)
+        btn_factory.connect("bind", _bind_btn)
+        dd.set_factory(btn_factory)
+
+        list_factory = Gtk.SignalListItemFactory()
+        def _setup_list(_f, item):
+            lbl = Gtk.Label(xalign=0)
+            item.set_child(lbl)
+        def _bind_list(_f, item):
+            obj = item.get_item()
+            item.get_child().set_text(obj.get_string() if obj else "")
+        list_factory.connect("setup", _setup_list)
+        list_factory.connect("bind", _bind_list)
+        dd.set_list_factory(list_factory)
+        return dd
+
     # ---------- Contrôle fenêtre / Tray ----------
     def toggle_window(self):
         if not self.win:
@@ -1785,6 +3006,1143 @@ X-GNOME-Autostart-enabled=true
         self.quit()
         return False
 
+    def _sync_studio76_ui(self):
+        if not hasattr(self, "s76_scales") or self.loading:
+            return
+        self.loading = True
+        for sc, vl, src_sc in zip(self.s76_scales, self.s76_val_labels, self.scales):
+            v = src_sc.get_value()
+            sc.set_value(v)
+            vl.set_text(f"{v:+.0f} dB" if abs(v) >= 0.5 else "0 dB")
+        pre = self.pre_scale.get_value()
+        lim = int(round(self.lim_scale.get_value()))
+        self.s76_pre_knob.set_value(pre)
+        self.s76_pre_val.set_text(f"{pre:+.1f} dB".replace(".", ","))
+        self.s76_lim_knob.set_value(lim)
+        self.s76_lim_val.set_text(f"{lim} %")
+        self.s76_bass_sw.set_active(self.bass_switch.get_active())
+        self.s76_wide_sw.set_active(self.wide_switch.get_active())
+        self.s76_lim_sw.set_active(self.lim_switch.get_active())
+        if self.eq_switch.get_active():
+            self.s76_led.remove_css_class("s76-led-off")
+            self.s76_led.add_css_class("s76-led-on")
+        else:
+            self.s76_led.remove_css_class("s76-led-on")
+            self.s76_led.add_css_class("s76-led-off")
+        self.s76_preset_dd.set_selected(self.preset_dd.get_selected())
+        self.s76_out_dd.set_selected(self.out_dd.get_selected())
+        self.s76_in_dd.set_selected(self.in_dd.get_selected())
+        self.s76_spectrum.queue_draw()
+        self.loading = False
+
+    def _build_studio76_view(self, data, sink_labels, src_labels, mvol, mmuted, micv, micm):
+        view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        # ---- Barre supérieure Studio 76 : [Power] [LED] | PROFIL [DropDown] [💾] [+] ... STUDIO 76 /// ----
+        tb = Gtk.Box(spacing=10)
+        tb.add_css_class("topbar")
+
+        pwr_btn = Gtk.Button(icon_name="system-shutdown-symbolic")
+        pwr_btn.add_css_class("s76-power")
+        pwr_btn.set_tooltip_text("Activer / désactiver l'égaliseur")
+        pwr_btn.connect("clicked", lambda _: self.eq_switch.set_active(not self.eq_switch.get_active()))
+        tb.append(pwr_btn)
+
+        self.s76_led = Gtk.Box(valign=Gtk.Align.CENTER)
+        self.s76_led.add_css_class("s76-led-on" if data.get("enabled", True) else "s76-led-off")
+        tb.append(self.s76_led)
+
+        sep0 = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        sep0.add_css_class("s76-sep")
+        tb.append(sep0)
+
+        plbl = Gtk.Label(label="PROFIL")
+        plbl.add_css_class("s76-label")
+        tb.append(plbl)
+
+        self.s76_preset_dd = self._make_fixed_dropdown(list(self.presets.keys()), width_px=210, max_chars=22)
+        self.s76_preset_dd.set_selected(self.preset_dd.get_selected())
+        self.s76_preset_dd.connect("notify::selected", lambda d, _: (
+            self.preset_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        tb.append(self.s76_preset_dd)
+
+        save_ic = Gtk.Button(icon_name="document-save-symbolic")
+        save_ic.add_css_class("za-btn")
+        save_ic.set_tooltip_text("Enregistrer le préréglage")
+        save_ic.connect("clicked", self.on_save_preset)
+        tb.append(save_ic)
+
+        add_ic = Gtk.Button(icon_name="list-add-symbolic")
+        add_ic.add_css_class("za-btn")
+        add_ic.set_tooltip_text("Nouveau préréglage")
+        add_ic.connect("clicked", self.on_add_preset)
+        tb.append(add_ic)
+
+        tb.append(Gtk.Box(hexpand=True))
+        tb.append(Studio76Badge())
+        view.append(tb)
+
+        # ---- Zone centrale en 2 colonnes (Gauche 64% : Oscilloscope + 10 faders | Droite 36% : VU + Knobs + I/O) ----
+        main_cols = Gtk.Box(spacing=14, margin_top=12, margin_bottom=10, margin_start=16, margin_end=16, vexpand=True)
+        view.append(main_cols)
+
+        # === COLONNE GAUCHE ===
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True, vexpand=True)
+        self.s76_spectrum = SpectrumWidget(
+            get_gains_cb=lambda: [s.get_value() for s in self.scales],
+            get_preamp_cb=lambda: self.pre_scale.get_value(),
+            get_spec_cb=lambda: self.dsp.read_telemetry()[3],
+            on_band_drag_cb=self.on_curve_drag,
+        )
+        self.s76_spectrum.set_size_request(-1, 155)
+        self.s76_spectrum.set_theme(theme_mod.BUILTIN_THEMES["Studio 76"], redraw=False)
+        left.append(self.s76_spectrum)
+
+        # 10 faders verticaux ivoire avec valeurs -7 dB .. -3 dB en bas
+        fader_row = Gtk.Box(spacing=4, vexpand=True)
+        db_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=22, margin_bottom=22)
+        for txt in ("+12 dB", "+9 dB", "+6 dB", "+3 dB", "0 dB", "-3 dB", "-6 dB", "-9 dB", "-12 dB"):
+            l = Gtk.Label(label=txt, xalign=1, vexpand=True)
+            l.add_css_class("db-label")
+            db_col.append(l)
+        fader_row.append(db_col)
+
+        self.s76_scales = []
+        self.s76_val_labels = []
+        fgrid = Gtk.Box(spacing=2, homogeneous=True, hexpand=True, vexpand=True)
+        for idx, (freq_txt, g) in enumerate(zip(BAND_LABELS, data["gains"])):
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            fl = Gtk.Label(label=freq_txt)
+            fl.add_css_class("freq-label")
+            col.append(fl)
+
+            s = Gtk.Scale.new_with_range(Gtk.Orientation.VERTICAL, -12.0, 12.0, 0.5)
+            s.set_inverted(True)
+            s.set_vexpand(True)
+            s.set_size_request(-1, 215)
+            s.set_draw_value(False)
+            s.set_value(g)
+            for mk in (-12, -9, -6, -3, 0, 3, 6, 9, 12):
+                s.add_mark(mk, Gtk.PositionType.LEFT, None)
+                s.add_mark(mk, Gtk.PositionType.RIGHT, None)
+
+            def _on_s76_band(sc, i=idx):
+                if not self.loading:
+                    self.scales[i].set_value(sc.get_value())
+
+            s.connect("value-changed", _on_s76_band)
+            self.s76_scales.append(s)
+            col.append(s)
+
+            vl = Gtk.Label(label=f"{g:+.0f} dB" if abs(g) >= 0.5 else "0 dB")
+            vl.add_css_class("db-label")
+            self.s76_val_labels.append(vl)
+            col.append(vl)
+            fgrid.append(col)
+
+        fader_row.append(fgrid)
+        left.append(fader_row)
+        main_cols.append(left)
+
+        vsep = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        vsep.add_css_class("s76-sep")
+        main_cols.append(vsep)
+
+        # === COLONNE DROITE ===
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        right.set_size_request(280, -1)
+
+        # 1) Double VU-mètre analogique G / D
+        self.s76_vu = AnalogVUMeter()
+        right.append(self.s76_vu)
+
+        hsep1 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        hsep1.add_css_class("s76-sep")
+        right.append(hsep1)
+
+        # 2) Volume Principal (Gros potentiomètre rotatif alu brossé + afficheur LCD vert-canard)
+        vol_box = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+        vlbl = Gtk.Label(label="VOLUME\nPRINCIPAL", justify=Gtk.Justification.LEFT, valign=Gtk.Align.CENTER)
+        vlbl.add_css_class("s76-label")
+        vol_box.append(vlbl)
+
+        def _on_s76_vol(val):
+            if not self.loading:
+                self.master_scale.set_value(round(val))
+                self.s76_vol_lcd.set_text(f"{int(round(val))} %")
+
+        self.s76_vol_knob = RotaryKnob(0, 150, mvol, size=94, ring_ticks=True, on_change=_on_s76_vol)
+        vol_box.append(self.s76_vol_knob)
+
+        self.s76_vol_lcd = Gtk.Label(label=f"{mvol} %", valign=Gtk.Align.CENTER, width_chars=5)
+        self.s76_vol_lcd.add_css_class("s76-lcd")
+        vol_box.append(self.s76_vol_lcd)
+        right.append(vol_box)
+
+        # 3) Sortie & Micro
+        out_r = Gtk.Box(spacing=8)
+        self.s76_out_mute = Gtk.Button(icon_name="audio-volume-high-symbolic")
+        self.s76_out_mute.add_css_class("mute-btn")
+        self._update_mute_btn(self.s76_out_mute, mmuted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+        self.s76_out_mute.connect("clicked", self.on_master_mute)
+        out_r.append(self.s76_out_mute)
+        ol = Gtk.Label(label="SORTIE", width_chars=6, xalign=0)
+        ol.add_css_class("s76-label")
+        out_r.append(ol)
+        self.s76_out_dd = self._make_fixed_dropdown(sink_labels, width_px=165, max_chars=17)
+        self.s76_out_dd.set_selected(self.out_dd.get_selected())
+        self.s76_out_dd.connect("notify::selected", lambda d, _: (
+            self.out_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        out_r.append(self.s76_out_dd)
+        right.append(out_r)
+
+        mic_r = Gtk.Box(spacing=8)
+        self.s76_mic_mute = Gtk.Button(icon_name="audio-input-microphone-symbolic")
+        self.s76_mic_mute.add_css_class("mute-btn")
+        self._update_mute_btn(self.s76_mic_mute, micm, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+        self.s76_mic_mute.connect("clicked", self.on_mic_mute)
+        mic_r.append(self.s76_mic_mute)
+        ml = Gtk.Label(label="MICRO", width_chars=6, xalign=0)
+        ml.add_css_class("s76-label")
+        mic_r.append(ml)
+        self.s76_in_dd = self._make_fixed_dropdown(src_labels, width_px=165, max_chars=17)
+        self.s76_in_dd.set_selected(self.in_dd.get_selected())
+        self.s76_in_dd.connect("notify::selected", lambda d, _: (
+            self.in_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        mic_r.append(self.s76_in_dd)
+        right.append(mic_r)
+
+        mic_vol_r = Gtk.Box(spacing=8)
+        self.s76_mic_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
+        self.s76_mic_scale.add_css_class("s76-mic")
+        self.s76_mic_scale.set_hexpand(True)
+        self.s76_mic_scale.set_draw_value(False)
+        self.s76_mic_scale.set_value(micv)
+        self.s76_mic_scale.connect("value-changed", lambda sc: (
+            self.mic_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        mic_vol_r.append(self.s76_mic_scale)
+        self.s76_mic_val = Gtk.Label(label=f"{micv} %", width_chars=5, xalign=1)
+        self.s76_mic_val.add_css_class("s76-val")
+        mic_vol_r.append(self.s76_mic_val)
+        right.append(mic_vol_r)
+
+        hsep2 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        hsep2.add_css_class("s76-sep")
+        right.append(hsep2)
+
+        # 4) Deux petits potentiomètres rotatifs : PRÉAMPLI & ANTI-EXPLOSIONS
+        knobs_row = Gtk.Box(spacing=10, homogeneous=True, vexpand=True, valign=Gtk.Align.CENTER)
+
+        pre_b = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        pre_t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        ptl = Gtk.Label(label="PRÉAMPLI", xalign=0)
+        ptl.add_css_class("s76-label")
+        self.s76_pre_val = Gtk.Label(label=f"{data['pre']:+.1f} dB".replace(".", ","), xalign=0)
+        self.s76_pre_val.add_css_class("s76-val")
+        pre_t.append(ptl)
+        pre_t.append(self.s76_pre_val)
+        self.s76_pre_knob = RotaryKnob(-12.0, 12.0, data["pre"], size=62, ring_ticks=False, on_change=lambda v: (
+            self.pre_scale.set_value(round(v * 2) / 2.0) if not self.loading else None
+        ))
+        pre_b.append(pre_t)
+        pre_b.append(self.s76_pre_knob)
+        knobs_row.append(pre_b)
+
+        lim_b = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        lim_t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        ltl = Gtk.Label(label="ANTI-\nEXPLOSIONS", xalign=0)
+        ltl.add_css_class("s76-label")
+        self.s76_lim_val = Gtk.Label(label=f"{data.get('lim_str', 72)} %", xalign=0)
+        self.s76_lim_val.add_css_class("s76-val")
+        lim_t.append(ltl)
+        lim_t.append(self.s76_lim_val)
+        self.s76_lim_knob = RotaryKnob(0.0, 100.0, data.get("lim_str", 72), size=62, ring_ticks=False, on_change=lambda v: (
+            self.lim_scale.set_value(round(v)) if not self.loading else None
+        ))
+        lim_b.append(lim_t)
+        lim_b.append(self.s76_lim_knob)
+        knobs_row.append(lim_b)
+        right.append(knobs_row)
+
+        main_cols.append(right)
+
+        # ---- Barre inférieure Studio 76 : [↺ RÉINITIALISER] | GRAVES | LARGEUR STÉRÉO | LIMITEUR | [✓ APPLIQUER AU SYSTÈME] ----
+        bb = Gtk.Box(spacing=12)
+        bb.add_css_class("bottombar")
+
+        rst = Gtk.Button(label="↺  RÉINITIALISER")
+        rst.add_css_class("za-btn")
+        rst.connect("clicked", self.on_reset)
+        bb.append(rst)
+
+        def _s76_toggle(title, target_sw):
+            sp = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+            sp.add_css_class("s76-sep")
+            bb.append(sp)
+            l = Gtk.Label(label=title)
+            l.add_css_class("s76-label")
+            sw = Gtk.Switch(active=target_sw.get_active(), valign=Gtk.Align.CENTER)
+            sw.connect("notify::active", lambda s, _: (
+                target_sw.set_active(s.get_active()) if not self.loading else None
+            ))
+            bb.append(l)
+            bb.append(sw)
+            return sw
+
+        self.s76_bass_sw = _s76_toggle("GRAVES", self.bass_switch)
+        self.s76_wide_sw = _s76_toggle("LARGEUR STÉRÉO", self.wide_switch)
+        self.s76_lim_sw = _s76_toggle("LIMITEUR", self.lim_switch)
+
+        bb.append(Gtk.Box(hexpand=True))
+        app_b = Gtk.Button(label="✓  APPLIQUER AU SYSTÈME")
+        app_b.add_css_class("za-btn")
+        app_b.add_css_class("applied")
+        app_b.connect("clicked", self.on_apply_system_wide)
+        bb.append(app_b)
+        view.append(bb)
+
+        return view
+
+    def _sync_comic_ui(self):
+        if not hasattr(self, "comic_scales") or self.loading:
+            return
+        self.loading = True
+        for sc, vl, src_sc in zip(self.comic_scales, self.comic_val_labels, self.scales):
+            v = src_sc.get_value()
+            sc.set_value(v)
+            if abs(v) < 0.05:
+                vl.set_text("0")
+            else:
+                vl.set_text(f"+{int(round(v))}" if v > 0 else f"−{abs(int(round(v)))}")
+        pre = self.pre_scale.get_value()
+        lim = int(round(self.lim_scale.get_value()))
+        self.comic_pre_scale.set_value(pre)
+        self.comic_pre_val.set_text(f"{pre:+.1f} dB".replace(".", ","))
+        self.comic_lim_scale.set_value(lim)
+        self.comic_lim_val.set_text(f"{lim} %")
+        self.comic_bass_sw.set_active(self.bass_switch.get_active())
+        self.comic_wide_sw.set_active(self.wide_switch.get_active())
+        self.comic_lim_sw.set_active(self.lim_switch.get_active())
+        self.comic_preset_dd.set_selected(self.preset_dd.get_selected())
+        self.comic_out_dd.set_selected(self.out_dd.get_selected())
+        self.comic_in_dd.set_selected(self.in_dd.get_selected())
+        self.comic_spectrum.queue_draw()
+        self.loading = False
+
+    def _build_comic_view(self, data, sink_labels, src_labels, mvol, mmuted, micv, micm):
+        view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                       margin_top=8, margin_bottom=8, margin_start=8, margin_end=8)
+
+        # ---- Zone principale 2 cases BD ----
+        cols = Gtk.Box(spacing=8, vexpand=True)
+        view.append(cols)
+
+        # === CASE GAUCHE : PROFIL + SPECTRE BLEU HALFTONE + 10 FADERS JAUNES ===
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True, vexpand=True)
+        left.add_css_class("comic-panel")
+
+        # Barre PROFIL interne
+        ptop = Gtk.Box(spacing=8, margin_top=8, margin_bottom=4, margin_start=10, margin_end=10)
+        pl = Gtk.Label(label="PROFIL")
+        pl.add_css_class("comic-title")
+        ptop.append(pl)
+
+        self.comic_preset_dd = self._make_fixed_dropdown(list(self.presets.keys()), width_px=200, max_chars=20)
+        self.comic_preset_dd.set_selected(self.preset_dd.get_selected())
+        self.comic_preset_dd.connect("notify::selected", lambda d, _: (
+            self.preset_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        ptop.append(self.comic_preset_dd)
+
+        add_b = Gtk.Button(icon_name="list-add-symbolic")
+        add_b.add_css_class("za-btn")
+        add_b.set_tooltip_text("Ajouter un préréglage")
+        add_b.connect("clicked", self.on_add_preset)
+        ptop.append(add_b)
+
+        save_b = Gtk.Button(icon_name="document-save-symbolic")
+        save_b.add_css_class("za-btn")
+        save_b.set_tooltip_text("Enregistrer")
+        save_b.connect("clicked", self.on_save_preset)
+        ptop.append(save_b)
+
+        ptop.append(Gtk.Box(hexpand=True))
+        rst_b = Gtk.Button(label="↺  Réinitialiser")
+        rst_b.add_css_class("za-btn")
+        rst_b.connect("clicked", self.on_reset)
+        ptop.append(rst_b)
+        left.append(ptop)
+
+        # Spectre bleu BD avec halftone & courbe jaune
+        sp_wrap = Gtk.Box(margin_start=8, margin_end=8)
+        self.comic_spectrum = SpectrumWidget(
+            get_gains_cb=lambda: [s.get_value() for s in self.scales],
+            get_preamp_cb=lambda: self.pre_scale.get_value(),
+            get_spec_cb=lambda: self.dsp.read_telemetry()[3],
+            on_band_drag_cb=self.on_curve_drag,
+        )
+        self.comic_spectrum.set_size_request(-1, 155)
+        self.comic_spectrum.set_theme(theme_mod.BUILTIN_THEMES["Pop Comic"], redraw=False)
+        sp_wrap.append(self.comic_spectrum)
+        left.append(sp_wrap)
+
+        # 10 faders verticaux jaunes BD + valeurs en gras
+        frow = Gtk.Box(spacing=4, vexpand=True, margin_start=8, margin_end=8, margin_bottom=8)
+        db_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=22, margin_bottom=22)
+        for txt in ("+12 dB", "+6", "0", "−6", "−12"):
+            l = Gtk.Label(label=txt, xalign=1, vexpand=True)
+            l.add_css_class("comic-title")
+            db_col.append(l)
+        frow.append(db_col)
+
+        self.comic_scales = []
+        self.comic_val_labels = []
+        fgrid = Gtk.Box(spacing=2, homogeneous=True, hexpand=True, vexpand=True)
+        for idx, (freq_txt, g) in enumerate(zip(BAND_LABELS, data["gains"])):
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            fl = Gtk.Label(label=freq_txt)
+            fl.add_css_class("comic-title")
+            col.append(fl)
+
+            s = Gtk.Scale.new_with_range(Gtk.Orientation.VERTICAL, -12.0, 12.0, 0.5)
+            s.set_inverted(True)
+            s.set_vexpand(True)
+            s.set_size_request(-1, 195)
+            s.set_draw_value(False)
+            s.set_value(g)
+            for mk in (-12, -9, -6, -3, 0, 3, 6, 9, 12):
+                s.add_mark(mk, Gtk.PositionType.LEFT, None)
+                s.add_mark(mk, Gtk.PositionType.RIGHT, None)
+
+            def _on_c_band(sc, i=idx):
+                if not self.loading:
+                    self.scales[i].set_value(sc.get_value())
+
+            s.connect("value-changed", _on_c_band)
+            self.comic_scales.append(s)
+            col.append(s)
+
+            vtxt = "0" if abs(g) < 0.05 else (f"+{int(round(g))}" if g > 0 else f"−{abs(int(round(g)))}")
+            vl = Gtk.Label(label=vtxt)
+            vl.add_css_class("comic-band-val")
+            self.comic_val_labels.append(vl)
+            col.append(vl)
+            fgrid.append(col)
+
+        frow.append(fgrid)
+        left.append(frow)
+        cols.append(left)
+
+        # === CASE DROITE : CHAT POP! + SORTIE + MICRO + PRÉAMPLI + ANTI-EXPLOSIONS ===
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        right.add_css_class("comic-panel")
+        right.set_size_request(275, -1)
+
+        # 1) Vignette BD du chat POP!
+        if COMIC_CAT_PATH and os.path.exists(COMIC_CAT_PATH):
+            cat_pic = Gtk.Picture.new_for_filename(COMIC_CAT_PATH)
+            cat_pic.set_size_request(270, 185)
+            cat_pic.set_can_shrink(True)
+            cat_pic.set_content_fit(Gtk.ContentFit.COVER)
+            right.append(cat_pic)
+            s0 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+            s0.add_css_class("comic-sep")
+            right.append(s0)
+
+        # 2) Bloc Sortie
+        out_b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                        margin_top=8, margin_bottom=8, margin_start=10, margin_end=10)
+        or1 = Gtk.Box(spacing=8)
+        self.comic_out_mute = Gtk.Button(icon_name="audio-volume-high-symbolic")
+        self.comic_out_mute.add_css_class("mute-btn")
+        self._update_mute_btn(self.comic_out_mute, mmuted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+        self.comic_out_mute.connect("clicked", self.on_master_mute)
+        or1.append(self.comic_out_mute)
+        ol = Gtk.Label(label="Sortie", xalign=0, hexpand=True)
+        ol.add_css_class("comic-title")
+        or1.append(ol)
+        self.comic_vol_val = Gtk.Label(label=f"{mvol} %")
+        self.comic_vol_val.add_css_class("comic-val")
+        or1.append(self.comic_vol_val)
+        out_b.append(or1)
+
+        self.comic_out_dd = self._make_fixed_dropdown(sink_labels, width_px=248, max_chars=24)
+        self.comic_out_dd.set_selected(self.out_dd.get_selected())
+        self.comic_out_dd.connect("notify::selected", lambda d, _: (
+            self.out_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        out_b.append(self.comic_out_dd)
+
+        self.comic_vol_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
+        self.comic_vol_scale.set_draw_value(False)
+        self.comic_vol_scale.set_value(mvol)
+        self.comic_vol_scale.connect("value-changed", lambda sc: (
+            self.master_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        out_b.append(self.comic_vol_scale)
+        right.append(out_b)
+
+        s1 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        s1.add_css_class("comic-sep")
+        right.append(s1)
+
+        # 3) Bloc Micro
+        mic_b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                        margin_top=8, margin_bottom=8, margin_start=10, margin_end=10)
+        mr1 = Gtk.Box(spacing=8)
+        self.comic_mic_mute = Gtk.Button(icon_name="audio-input-microphone-symbolic")
+        self.comic_mic_mute.add_css_class("mute-btn")
+        self._update_mute_btn(self.comic_mic_mute, micm, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+        self.comic_mic_mute.connect("clicked", self.on_mic_mute)
+        mr1.append(self.comic_mic_mute)
+        ml = Gtk.Label(label="Micro", xalign=0, hexpand=True)
+        ml.add_css_class("comic-title")
+        mr1.append(ml)
+        self.comic_mic_val = Gtk.Label(label=f"{micv} %")
+        self.comic_mic_val.add_css_class("comic-val")
+        mr1.append(self.comic_mic_val)
+        mic_b.append(mr1)
+
+        self.comic_in_dd = self._make_fixed_dropdown(src_labels, width_px=248, max_chars=24)
+        self.comic_in_dd.set_selected(self.in_dd.get_selected())
+        self.comic_in_dd.connect("notify::selected", lambda d, _: (
+            self.in_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        mic_b.append(self.comic_in_dd)
+
+        self.comic_mic_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
+        self.comic_mic_scale.set_draw_value(False)
+        self.comic_mic_scale.set_value(micv)
+        self.comic_mic_scale.connect("value-changed", lambda sc: (
+            self.mic_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        mic_b.append(self.comic_mic_scale)
+        right.append(mic_b)
+
+        s2 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        s2.add_css_class("comic-sep")
+        right.append(s2)
+
+        # 4) Bloc Préampli & Anti-explosions
+        pa_b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                       margin_top=8, margin_bottom=8, margin_start=10, margin_end=10, vexpand=True)
+        pr_h = Gtk.Box()
+        prl = Gtk.Label(label="Préampli", xalign=0, hexpand=True)
+        prl.add_css_class("comic-title")
+        self.comic_pre_val = Gtk.Label(label=f"{data['pre']:+.1f} dB".replace(".", ","))
+        self.comic_pre_val.add_css_class("comic-title")
+        pr_h.append(prl)
+        pr_h.append(self.comic_pre_val)
+        pa_b.append(pr_h)
+
+        self.comic_pre_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, -12.0, 12.0, 0.5)
+        self.comic_pre_scale.set_draw_value(False)
+        self.comic_pre_scale.set_value(data["pre"])
+        self.comic_pre_scale.connect("value-changed", lambda sc: (
+            self.pre_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        pa_b.append(self.comic_pre_scale)
+
+        al_h = Gtk.Box(margin_top=4)
+        allbl = Gtk.Label(label="Anti-explosions", xalign=0, hexpand=True)
+        allbl.add_css_class("comic-title")
+        self.comic_lim_val = Gtk.Label(label=f"{data.get('lim_str', 72)} %")
+        self.comic_lim_val.add_css_class("comic-title")
+        al_h.append(allbl)
+        al_h.append(self.comic_lim_val)
+        pa_b.append(al_h)
+
+        self.comic_lim_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+        self.comic_lim_scale.set_draw_value(False)
+        self.comic_lim_scale.set_value(data.get("lim_str", 72))
+        self.comic_lim_scale.connect("value-changed", lambda sc: (
+            self.lim_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        pa_b.append(self.comic_lim_scale)
+        right.append(pa_b)
+
+        cols.append(right)
+
+        # ---- Case du bas : Graves | Largeur stéréo | Limiteur | [✓ Appliquer au système] ----
+        bot = Gtk.Box(spacing=12)
+        bot.add_css_class("comic-panel")
+        bot_in = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=14, margin_end=14, hexpand=True)
+        bot.append(bot_in)
+
+        def _c_toggle(title, target_sw, sep=True):
+            if sep:
+                sp = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+                sp.add_css_class("comic-sep")
+                bot_in.append(sp)
+            l = Gtk.Label(label=title)
+            l.add_css_class("comic-title")
+            sw = Gtk.Switch(active=target_sw.get_active(), valign=Gtk.Align.CENTER)
+            sw.connect("notify::active", lambda s, _: (
+                target_sw.set_active(s.get_active()) if not self.loading else None
+            ))
+            bot_in.append(l)
+            bot_in.append(sw)
+            return sw
+
+        self.comic_bass_sw = _c_toggle("Graves", self.bass_switch, sep=False)
+        self.comic_wide_sw = _c_toggle("Largeur stéréo", self.wide_switch)
+        self.comic_lim_sw = _c_toggle("Limiteur", self.lim_switch)
+
+        bot_in.append(Gtk.Box(hexpand=True))
+        app_b = Gtk.Button(label="✓  Appliquer au système")
+        app_b.add_css_class("comic-apply")
+        app_b.connect("clicked", self.on_apply_system_wide)
+        bot_in.append(app_b)
+        view.append(bot)
+
+        return view
+
+    def _sync_nebula_ui(self):
+        if not hasattr(self, "neb_spectrum") or self.loading:
+            return
+        self.loading = True
+        self.neb_eq_sw.set_active(self.eq_switch.get_active())
+        pre = self.pre_scale.get_value()
+        lim = int(round(self.lim_scale.get_value()))
+        self.neb_pre_scale.set_value(pre)
+        self.neb_pre_val.set_text(f"{pre:+.1f} dB".replace(".", ","))
+        self.neb_lim_scale.set_value(lim)
+        self.neb_lim_val.set_text(f"{lim} %")
+        self.neb_bass_sw.set_active(self.bass_switch.get_active())
+        self.neb_wide_sw.set_active(self.wide_switch.get_active())
+        self.neb_lim_sw.set_active(self.lim_switch.get_active())
+        self.neb_preset_dd.set_selected(self.preset_dd.get_selected())
+        self.neb_out_dd.set_selected(self.out_dd.get_selected())
+        self.neb_in_dd.set_selected(self.in_dd.get_selected())
+        cur_p = self._current_preset_name() or ""
+        for p_target, btn in self.neb_prof_btns:
+            if p_target == cur_p:
+                btn.add_css_class("neb-nav-active")
+            else:
+                btn.remove_css_class("neb-nav-active")
+        self.neb_spectrum.queue_draw()
+        self.loading = False
+
+    def _build_nebula_view(self, data, sink_labels, src_labels, mvol, mmuted, micv, micm):
+        view = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True)
+
+        # === BARRE LATÉRALE GAUCHE (Sidebar Nébuleuse) ===
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        side.add_css_class("neb-sidebar")
+        side.set_size_request(185, -1)
+
+        # Logo onde + Better Call Sound
+        brand = Gtk.Box(spacing=8, margin_bottom=14, margin_start=4)
+        wave_ic = Gtk.Label(label="〰")
+        wave_ic.set_markup('<span foreground="#c084fc" size="xx-large"><b>〰</b></span>')
+        brand_lbl = Gtk.Label(label="Better Call\nSound", xalign=0)
+        brand_lbl.set_markup('<b>Better Call\nSound</b>')
+        brand.append(wave_ic)
+        brand.append(brand_lbl)
+        side.append(brand)
+
+        # Navigation (Égaliseur | Mixeur | Micro)
+        for label_txt, target_tab, is_act in (
+            ("Égaliseur", "eq", True),
+            ("Mixeur", "mixer", False),
+            ("Micro", "mic", False),
+        ):
+            nb = Gtk.Button(label=label_txt)
+            nb.set_halign(Gtk.Align.FILL)
+            nb.add_css_class("neb-nav-btn")
+            if is_act:
+                nb.add_css_class("neb-nav-active")
+            nb.connect("clicked", lambda _b, t=target_tab: self.stack.set_visible_child_name(t))
+            side.append(nb)
+
+        sp_s = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_top=10, margin_bottom=6)
+        sp_s.add_css_class("neb-sep")
+        side.append(sp_s)
+
+        # Section PROFILS +
+        ph = Gtk.Box(margin_start=6, margin_end=4)
+        pl = Gtk.Label(label="PROFILS", xalign=0, hexpand=True)
+        pl.add_css_class("neb-sec-lbl")
+        padd = Gtk.Button(label="+")
+        padd.add_css_class("neb-nav-btn")
+        padd.set_tooltip_text("Ajouter un préréglage")
+        padd.connect("clicked", self.on_add_preset)
+        ph.append(pl)
+        ph.append(padd)
+        side.append(ph)
+
+        self.neb_prof_btns = []
+        quick_map = [
+            ("Neutre", "Normal (à plat)"),
+            ("Dialogues", "Dialogues (Netflix)"),
+            ("Musique", "Bass Boost (Custom)"),
+            ("Cinéma", "Cinéma équilibré"),
+            ("Nuit", "Mode nuit"),
+        ]
+        for short_name, full_name in quick_map:
+            pb = Gtk.Button(label=short_name)
+            pb.add_css_class("neb-nav-btn")
+            def _pick(_b, fn=full_name):
+                names = list(self.presets.keys())
+                if fn in names:
+                    self.preset_dd.set_selected(names.index(fn))
+            pb.connect("clicked", _pick)
+            self.neb_prof_btns.append((full_name, pb))
+            side.append(pb)
+
+        side.append(Gtk.Box(vexpand=True))
+        sp_b = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_bottom=6)
+        sp_b.add_css_class("neb-sep")
+        side.append(sp_b)
+
+        th_b = Gtk.Button(label="✦  Nébuleuse")
+        th_b.add_css_class("neb-nav-btn")
+        th_b.connect("clicked", self.open_theme_studio)
+        side.append(th_b)
+
+        st_b = Gtk.Button(label="⚙  Paramètres")
+        st_b.add_css_class("neb-nav-btn")
+        st_b.connect("clicked", self.open_settings_window)
+        side.append(st_b)
+
+        view.append(side)
+
+        # === ZONE PRINCIPALE DROITE ===
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True, vexpand=True,
+                       margin_top=14, margin_bottom=12, margin_start=20, margin_end=20)
+        view.append(main)
+
+        # Titre Égaliseur + Switch violet
+        head_r = Gtk.Box(spacing=14)
+        bt = Gtk.Label(label="Égaliseur", xalign=0)
+        bt.add_css_class("neb-big-title")
+        head_r.append(bt)
+        self.neb_eq_sw = Gtk.Switch(active=data.get("enabled", True), valign=Gtk.Align.CENTER)
+        self.neb_eq_sw.connect("notify::active", lambda s, _: (
+            self.eq_switch.set_active(s.get_active()) if not self.loading else None
+        ))
+        head_r.append(self.neb_eq_sw)
+        main.append(head_r)
+
+        # Ligne Préréglage + Reset + Enregistrer
+        pr_r = Gtk.Box(spacing=8)
+        self.neb_preset_dd = self._make_fixed_dropdown(list(self.presets.keys()), width_px=240, max_chars=24)
+        self.neb_preset_dd.set_selected(self.preset_dd.get_selected())
+        self.neb_preset_dd.connect("notify::selected", lambda d, _: (
+            self.preset_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        pr_r.append(self.neb_preset_dd)
+        pr_r.append(Gtk.Box(hexpand=True))
+
+        rst_b = Gtk.Button(icon_name="view-refresh-symbolic")
+        rst_b.add_css_class("za-btn")
+        rst_b.set_tooltip_text("Réinitialiser à plat")
+        rst_b.connect("clicked", self.on_reset)
+        pr_r.append(rst_b)
+
+        sav_b = Gtk.Button(label="Enregistrer")
+        sav_b.add_css_class("za-btn")
+        sav_b.connect("clicked", self.on_save_preset)
+        pr_r.append(sav_b)
+        main.append(pr_r)
+
+        # Grand graphique ondes Nébuleuse interactif
+        self.neb_spectrum = SpectrumWidget(
+            get_gains_cb=lambda: [s.get_value() for s in self.scales],
+            get_preamp_cb=lambda: self.pre_scale.get_value(),
+            get_spec_cb=lambda: self.dsp.read_telemetry()[3],
+            on_band_drag_cb=self.on_curve_drag,
+        )
+        self.neb_spectrum.set_size_request(-1, 275)
+        self.neb_spectrum.set_vexpand(True)
+        self.neb_spectrum.set_theme(theme_mod.BUILTIN_THEMES["Nébuleuse"], redraw=False)
+        main.append(self.neb_spectrum)
+
+        sep1 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        sep1.add_css_class("neb-sep")
+        main.append(sep1)
+
+        # Ligne Sortie | Micro (2 colonnes)
+        io_r = Gtk.Box(spacing=16, homogeneous=True)
+
+        # Sortie
+        out_c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        oh = Gtk.Box(spacing=8)
+        self.neb_out_mute = Gtk.Button(icon_name="audio-volume-high-symbolic")
+        self.neb_out_mute.add_css_class("mute-btn")
+        self._update_mute_btn(self.neb_out_mute, mmuted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+        self.neb_out_mute.connect("clicked", self.on_master_mute)
+        oh.append(self.neb_out_mute)
+
+        ob_t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        ob_t.append(Gtk.Label(label="Sortie", xalign=0))
+        self.neb_out_dd = self._make_fixed_dropdown(sink_labels, width_px=155, max_chars=16)
+        self.neb_out_dd.set_selected(self.out_dd.get_selected())
+        self.neb_out_dd.connect("notify::selected", lambda d, _: (
+            self.out_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        ob_t.append(self.neb_out_dd)
+        oh.append(ob_t)
+
+        self.neb_vol_val = Gtk.Label(label=f"{mvol} %", valign=Gtk.Align.CENTER)
+        self.neb_vol_val.add_css_class("neb-val")
+        oh.append(self.neb_vol_val)
+        out_c.append(oh)
+
+        self.neb_vol_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
+        self.neb_vol_scale.set_draw_value(False)
+        self.neb_vol_scale.set_value(mvol)
+        self.neb_vol_scale.connect("value-changed", lambda sc: (
+            self.master_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        out_c.append(self.neb_vol_scale)
+        io_r.append(out_c)
+
+        # Micro
+        mic_c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        mh = Gtk.Box(spacing=8)
+        self.neb_mic_mute = Gtk.Button(icon_name="audio-input-microphone-symbolic")
+        self.neb_mic_mute.add_css_class("mute-btn")
+        self._update_mute_btn(self.neb_mic_mute, micm, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+        self.neb_mic_mute.connect("clicked", self.on_mic_mute)
+        mh.append(self.neb_mic_mute)
+
+        mb_t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        mb_t.append(Gtk.Label(label="Micro", xalign=0))
+        self.neb_in_dd = self._make_fixed_dropdown(src_labels, width_px=155, max_chars=16)
+        self.neb_in_dd.set_selected(self.in_dd.get_selected())
+        self.neb_in_dd.connect("notify::selected", lambda d, _: (
+            self.in_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        mb_t.append(self.neb_in_dd)
+        mh.append(mb_t)
+
+        self.neb_mic_val = Gtk.Label(label=f"{micv} %", valign=Gtk.Align.CENTER)
+        self.neb_mic_val.add_css_class("neb-val")
+        mh.append(self.neb_mic_val)
+        mic_c.append(mh)
+
+        self.neb_mic_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
+        self.neb_mic_scale.set_draw_value(False)
+        self.neb_mic_scale.set_value(micv)
+        self.neb_mic_scale.connect("value-changed", lambda sc: (
+            self.mic_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        mic_c.append(self.neb_mic_scale)
+        io_r.append(mic_c)
+        main.append(io_r)
+
+        # Ligne Préampli | Anti-explosions
+        pa_r = Gtk.Box(spacing=10)
+        pa_r.append(Gtk.Label(label="Préampli"))
+        self.neb_pre_val = Gtk.Label(label=f"{data['pre']:+.1f} dB".replace(".", ","), width_chars=6)
+        self.neb_pre_val.add_css_class("neb-accent-val")
+        pa_r.append(self.neb_pre_val)
+        self.neb_pre_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, -12.0, 12.0, 0.5)
+        self.neb_pre_scale.set_hexpand(True)
+        self.neb_pre_scale.set_draw_value(False)
+        self.neb_pre_scale.set_value(data["pre"])
+        self.neb_pre_scale.connect("value-changed", lambda sc: (
+            self.pre_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        pa_r.append(self.neb_pre_scale)
+
+        vsp = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        vsp.add_css_class("neb-sep")
+        pa_r.append(vsp)
+
+        pa_r.append(Gtk.Label(label="Anti-explosions"))
+        self.neb_lim_val = Gtk.Label(label=f"{data.get('lim_str', 72)} %", width_chars=5)
+        self.neb_lim_val.add_css_class("neb-accent-val")
+        pa_r.append(self.neb_lim_val)
+        self.neb_lim_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+        self.neb_lim_scale.set_hexpand(True)
+        self.neb_lim_scale.set_draw_value(False)
+        self.neb_lim_scale.set_value(data.get("lim_str", 72))
+        self.neb_lim_scale.connect("value-changed", lambda sc: (
+            self.lim_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        pa_r.append(self.neb_lim_scale)
+        main.append(pa_r)
+
+        sep2 = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        sep2.add_css_class("neb-sep")
+        main.append(sep2)
+
+        # Barre inférieure : Graves | Largeur stéréo | Limiteur | [✓ Appliquer au système]
+        bot = Gtk.Box(spacing=12)
+        def _n_toggle(title, target_sw, sep=True):
+            if sep:
+                sp = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+                sp.add_css_class("neb-sep")
+                bot.append(sp)
+            bot.append(Gtk.Label(label=title))
+            sw = Gtk.Switch(active=target_sw.get_active(), valign=Gtk.Align.CENTER)
+            sw.connect("notify::active", lambda s, _: (
+                target_sw.set_active(s.get_active()) if not self.loading else None
+            ))
+            bot.append(sw)
+            return sw
+
+        self.neb_bass_sw = _n_toggle("Graves", self.bass_switch, sep=False)
+        self.neb_wide_sw = _n_toggle("Largeur stéréo", self.wide_switch)
+        self.neb_lim_sw = _n_toggle("Limiteur", self.lim_switch)
+
+        bot.append(Gtk.Box(hexpand=True))
+        app_b = Gtk.Button(label="✓  Appliquer au système")
+        app_b.add_css_class("neb-apply")
+        app_b.connect("clicked", self.on_apply_system_wide)
+        bot.append(app_b)
+        main.append(bot)
+
+        return view
+
+    def _sync_winamp_ui(self):
+        if not hasattr(self, "win_scales") or self.loading:
+            return
+        self.loading = True
+        for sc, src_sc in zip(self.win_scales, self.scales):
+            sc.set_value(src_sc.get_value())
+        pre = self.pre_scale.get_value()
+        lim = int(round(self.lim_scale.get_value()))
+        self.win_pre_scale.set_value(pre)
+        self.win_pre_val.set_text(f"{pre:+.1f} dB")
+        self.win_lim_scale.set_value(lim)
+        self.win_lim_val.set_text(f"{lim} %")
+        self.win_bass_chk.set_active(self.bass_switch.get_active())
+        self.win_wide_chk.set_active(self.wide_switch.get_active())
+        self.win_lim_chk.set_active(self.lim_switch.get_active())
+        self.win_preset_dd.set_selected(self.preset_dd.get_selected())
+        self.win_out_dd.set_selected(self.out_dd.get_selected())
+        self.win_in_dd.set_selected(self.in_dd.get_selected())
+        self.win_spectrum.queue_draw()
+        self.loading = False
+
+    def _build_winamp_view(self, data, sink_labels, src_labels, mvol, mmuted, micv, micm):
+        view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, vexpand=True)
+
+        # ---- Zone principale en 2 colonnes ----
+        cols = Gtk.Box(spacing=8, margin_top=8, margin_bottom=6, margin_start=8, margin_end=8, vexpand=True)
+        view.append(cols)
+
+        # === COLONNE GAUCHE : RACK MÉTAL BLEU-GRIS + LOGO RÉTRO + 10 FADERS 3D + LEDS VERTES ===
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True, vexpand=True)
+        left.add_css_class("win-rack")
+
+        if WINAMP_LOGO_PATH and os.path.exists(WINAMP_LOGO_PATH):
+            wlogo = Gtk.Picture.new_for_filename(WINAMP_LOGO_PATH)
+            wlogo.set_size_request(360, 100)
+            wlogo.set_can_shrink(True)
+            wlogo.set_content_fit(Gtk.ContentFit.COVER)
+            left.append(wlogo)
+
+        frow = Gtk.Box(spacing=4, vexpand=True, margin_top=6, margin_bottom=8, margin_start=8, margin_end=8)
+        db_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=6, margin_bottom=26)
+        for txt in ("+12 dB", "+6 dB", "0 dB", "-6 dB", "-12 dB"):
+            l = Gtk.Label(label=txt, xalign=1, vexpand=True)
+            l.add_css_class("db-label")
+            db_col.append(l)
+        frow.append(db_col)
+
+        self.win_scales = []
+        fgrid = Gtk.Box(spacing=2, homogeneous=True, hexpand=True, vexpand=True)
+        for idx, (freq_txt, g) in enumerate(zip(BAND_LABELS, data["gains"])):
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+
+            s = Gtk.Scale.new_with_range(Gtk.Orientation.VERTICAL, -12.0, 12.0, 0.5)
+            s.set_inverted(True)
+            s.set_vexpand(True)
+            s.set_size_request(-1, 210)
+            s.set_draw_value(False)
+            s.set_value(g)
+            for mk in (-12, -9, -6, -3, 0, 3, 6, 9, 12):
+                s.add_mark(mk, Gtk.PositionType.LEFT, None)
+                s.add_mark(mk, Gtk.PositionType.RIGHT, None)
+
+            def _on_w_band(sc, i=idx):
+                if not self.loading:
+                    self.scales[i].set_value(sc.get_value())
+
+            s.connect("value-changed", _on_w_band)
+            self.win_scales.append(s)
+            col.append(s)
+
+            led = Gtk.Box(halign=Gtk.Align.CENTER)
+            led.add_css_class("win-led")
+            col.append(led)
+
+            fl = Gtk.Label(label=freq_txt)
+            fl.add_css_class("db-label")
+            col.append(fl)
+            fgrid.append(col)
+
+        frow.append(fgrid)
+        left.append(frow)
+        cols.append(left)
+
+        # === COLONNE DROITE : BOÎTIER BEIGE CRT EN HAUT + BOÎTIER BLEU-GRIS I/O EN BAS ===
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True, vexpand=True)
+
+        # 1) Boîtier beige CRT + Presets
+        crt_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, vexpand=True)
+        crt_box.add_css_class("win-beige")
+        crt_in = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                         margin_top=8, margin_bottom=10, margin_start=10, margin_end=10, vexpand=True)
+        crt_box.append(crt_in)
+
+        pr = Gtk.Box(spacing=6)
+        pr.append(Gtk.Label(label="Presets:"))
+        self.win_preset_dd = self._make_fixed_dropdown(list(self.presets.keys()), width_px=195, max_chars=20)
+        self.win_preset_dd.set_selected(self.preset_dd.get_selected())
+        self.win_preset_dd.connect("notify::selected", lambda d, _: (
+            self.preset_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        pr.append(self.win_preset_dd)
+        sav = Gtk.Button(label="Save")
+        sav.add_css_class("za-btn")
+        sav.connect("clicked", self.on_save_preset)
+        pr.append(sav)
+        crt_in.append(pr)
+
+        self.win_spectrum = SpectrumWidget(
+            get_gains_cb=lambda: [s.get_value() for s in self.scales],
+            get_preamp_cb=lambda: self.pre_scale.get_value(),
+            get_spec_cb=lambda: self.dsp.read_telemetry()[3],
+            on_band_drag_cb=self.on_curve_drag,
+        )
+        self.win_spectrum.set_size_request(-1, 175)
+        self.win_spectrum.set_vexpand(True)
+        self.win_spectrum.set_theme(theme_mod.BUILTIN_THEMES["Winamp CRT Retro"], redraw=False)
+        crt_in.append(self.win_spectrum)
+        right.append(crt_box)
+
+        # 2) Boîtier bleu-gris Sortie / Micro / Preamp / Anti-Explosions
+        io_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        io_box.add_css_class("win-io")
+        io_in = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                        margin_top=8, margin_bottom=10, margin_start=10, margin_end=10)
+        io_box.append(io_in)
+
+        io_in.append(Gtk.Label(label="Sortie", xalign=0))
+        orow = Gtk.Box(spacing=6)
+        self.win_out_dd = self._make_fixed_dropdown(sink_labels, width_px=175, max_chars=18)
+        self.win_out_dd.set_selected(self.out_dd.get_selected())
+        self.win_out_dd.connect("notify::selected", lambda d, _: (
+            self.out_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        orow.append(self.win_out_dd)
+        self.win_out_mute = Gtk.Button(icon_name="audio-volume-high-symbolic")
+        self.win_out_mute.add_css_class("mute-btn")
+        self._update_mute_btn(self.win_out_mute, mmuted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+        self.win_out_mute.connect("clicked", self.on_master_mute)
+        orow.append(self.win_out_mute)
+        self.win_vol_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
+        self.win_vol_scale.set_hexpand(True)
+        self.win_vol_scale.set_draw_value(False)
+        self.win_vol_scale.set_value(mvol)
+        self.win_vol_scale.connect("value-changed", lambda sc: (
+            self.master_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        orow.append(self.win_vol_scale)
+        self.win_vol_val = Gtk.Label(label=f"{mvol} %", width_chars=5, xalign=1)
+        orow.append(self.win_vol_val)
+        io_in.append(orow)
+
+        io_in.append(Gtk.Label(label="Micro", xalign=0))
+        mrow = Gtk.Box(spacing=6)
+        self.win_in_dd = self._make_fixed_dropdown(src_labels, width_px=175, max_chars=18)
+        self.win_in_dd.set_selected(self.in_dd.get_selected())
+        self.win_in_dd.connect("notify::selected", lambda d, _: (
+            self.in_dd.set_selected(d.get_selected()) if not self.loading else None
+        ))
+        mrow.append(self.win_in_dd)
+        self.win_mic_mute = Gtk.Button(icon_name="audio-input-microphone-symbolic")
+        self.win_mic_mute.add_css_class("mute-btn")
+        self._update_mute_btn(self.win_mic_mute, micm, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
+        self.win_mic_mute.connect("clicked", self.on_mic_mute)
+        mrow.append(self.win_mic_mute)
+        self.win_mic_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
+        self.win_mic_scale.set_hexpand(True)
+        self.win_mic_scale.set_draw_value(False)
+        self.win_mic_scale.set_value(micv)
+        self.win_mic_scale.connect("value-changed", lambda sc: (
+            self.mic_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        mrow.append(self.win_mic_scale)
+        self.win_mic_val = Gtk.Label(label=f"{micv} %", width_chars=5, xalign=1)
+        mrow.append(self.win_mic_val)
+        io_in.append(mrow)
+
+        pa_row = Gtk.Box(spacing=10, margin_top=4)
+        pcol = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        ph = Gtk.Box()
+        ph.append(Gtk.Label(label="Preamp", xalign=0, hexpand=True))
+        self.win_pre_val = Gtk.Label(label=f"{data['pre']:+.1f} dB")
+        ph.append(self.win_pre_val)
+        pcol.append(ph)
+        self.win_pre_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, -12.0, 12.0, 0.5)
+        self.win_pre_scale.set_draw_value(False)
+        self.win_pre_scale.set_value(data["pre"])
+        self.win_pre_scale.connect("value-changed", lambda sc: (
+            self.pre_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        pcol.append(self.win_pre_scale)
+        pa_row.append(pcol)
+
+        acol = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        ah = Gtk.Box()
+        ah.append(Gtk.Label(label="Anti-Explosions", xalign=0, hexpand=True))
+        self.win_lim_val = Gtk.Label(label=f"{data.get('lim_str', 72)} %")
+        ah.append(self.win_lim_val)
+        acol.append(ah)
+        self.win_lim_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+        self.win_lim_scale.set_draw_value(False)
+        self.win_lim_scale.set_value(data.get("lim_str", 72))
+        self.win_lim_scale.connect("value-changed", lambda sc: (
+            self.lim_scale.set_value(sc.get_value()) if not self.loading else None
+        ))
+        acol.append(self.win_lim_scale)
+        pa_row.append(acol)
+        io_in.append(pa_row)
+
+        right.append(io_box)
+        cols.append(right)
+
+        # ---- Barre inférieure XP beige : Reset | Add Preset | Apply System-wide ... ☑ Bass ☑ Stereo ☑ Limiter ----
+        bot = Gtk.Box(spacing=10)
+        bot.add_css_class("win-bottom")
+
+        for lbl, cb in (
+            ("Reset", self.on_reset),
+            ("Add Preset", self.on_add_preset),
+            ("Apply System-wide ✓", self.on_apply_system_wide),
+        ):
+            b = Gtk.Button(label=lbl)
+            b.add_css_class("za-btn")
+            b.connect("clicked", cb)
+            bot.append(b)
+
+        bot.append(Gtk.Box(hexpand=True))
+
+        def _w_chk(title, target_sw):
+            cb = Gtk.CheckButton(label=title, active=target_sw.get_active())
+            cb.connect("toggled", lambda c: (
+                target_sw.set_active(c.get_active()) if not self.loading else None
+            ))
+            bot.append(cb)
+            return cb
+
+        self.win_bass_chk = _w_chk("Bass Enhancer", self.bass_switch)
+        self.win_wide_chk = _w_chk("Stereo Widener", self.wide_switch)
+        self.win_lim_chk = _w_chk("Limiter", self.lim_switch)
+        view.append(bot)
+
+        return view
+
     # ---------- Construction UI ----------
     def do_activate(self):
         if self.win:
@@ -1792,15 +4150,11 @@ X-GNOME-Autostart-enabled=true
             self.win.present()
             return
 
-        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-        provider = Gtk.CssProvider()
-        provider.load_from_data(CSS.encode("utf-8"))
-        Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
+        data = self.load_settings()
+        self.apply_theme(self.theme_name, save=False)
 
         self.win = Adw.ApplicationWindow(application=self, title=APP_NAME)
-        self.win.set_default_size(830, 700)
+        self.win.set_default_size(830, 720)
         self.win.set_icon_name("better-call-sound")
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -1808,7 +4162,7 @@ X-GNOME-Autostart-enabled=true
 
         self.stack = Adw.ViewStack()
 
-        # HeaderBar avec ViewSwitcher (Égaliseur | Mixeur | Micro) + bouton Paramètres
+        # HeaderBar avec ViewSwitcher (Égaliseur | Mixeur | Micro) + Thèmes + Paramètres
         header = Adw.HeaderBar()
         switcher = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
         header.set_title_widget(switcher)
@@ -1817,12 +4171,18 @@ X-GNOME-Autostart-enabled=true
         settings_btn.set_tooltip_text("Paramètres (Démarrage auto, Profils par application)")
         settings_btn.connect("clicked", self.open_settings_window)
         header.pack_end(settings_btn)
+
+        theme_btn = Gtk.Button(icon_name="applications-graphics-symbolic")
+        theme_btn.set_tooltip_text("Studio de Thèmes (14 thèmes + créateur personnalisé)")
+        theme_btn.connect("clicked", self.open_theme_studio)
+        header.pack_end(theme_btn)
         root.append(header)
 
-        data = self.load_settings()
-
         # ==================== PAGE 1 : ÉGALISEUR ====================
-        eq_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        eq_page_wrapper = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.std_eq_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, vexpand=True)
+        eq_page = self.std_eq_page
+        eq_page_wrapper.append(self.std_eq_page)
 
         # Barre supérieure : Logo + Switch ... A/B + Presets + Save + Menu
         topbar = Gtk.Box(spacing=8)
@@ -1833,16 +4193,35 @@ X-GNOME-Autostart-enabled=true
             logo_pic.set_size_request(96, 46)
             logo_pic.set_can_shrink(True)
             logo_pic.set_content_fit(Gtk.ContentFit.CONTAIN)
+            self.logo_widget = logo_pic
             topbar.append(logo_pic)
         else:
             eq_lbl = Gtk.Label(label=APP_NAME)
             eq_lbl.add_css_class("eq-title")
+            self.logo_widget = eq_lbl
             topbar.append(eq_lbl)
+
+        # Badge Sumi (affiché uniquement sur le thème Sumi-e)
+        self.sumi_badge = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+        s_txt = Gtk.Label(label="Sumi")
+        s_txt.set_markup('<b><i><span size="large">Sumi</span></i></b>')
+        s_seal = Gtk.Label(label="音")
+        s_seal.add_css_class("sumi-seal")
+        self.sumi_badge.append(s_txt)
+        self.sumi_badge.append(s_seal)
+        self.sumi_badge.set_visible(False)
+        topbar.append(self.sumi_badge)
 
         self.eq_switch = Gtk.Switch(active=data.get("enabled", True), valign=Gtk.Align.CENTER)
         self.eq_switch.set_tooltip_text("Activer / désactiver l'égaliseur sans couper le son")
         self.eq_switch.connect("notify::active", self.push_dsp)
         topbar.append(self.eq_switch)
+
+        topbar.append(Gtk.Box(hexpand=True))
+
+        self.steam_vent = SteampunkVent()
+        self.steam_vent.set_visible(False)
+        topbar.append(self.steam_vent)
 
         topbar.append(Gtk.Box(hexpand=True))
 
@@ -1873,6 +4252,7 @@ X-GNOME-Autostart-enabled=true
             ("Supprimer le préréglage", self.on_delete_preset),
             ("Exporter les préréglages (.json)", self.on_export_presets),
             ("Importer des préréglages (.json)", self.on_import_presets),
+            ("Studio de Thèmes...", self.open_theme_studio),
             ("Paramètres...", self.open_settings_window),
             ("Quitter Better Call Sound", self.quit_app),
         ):
@@ -1899,6 +4279,10 @@ X-GNOME-Autostart-enabled=true
             get_spec_cb=lambda: self.dsp.read_telemetry()[3],
             on_band_drag_cb=self.on_curve_drag,
         )
+        self.spectrum.set_theme(
+            self.themes.get(self.theme_name, theme_mod.BUILTIN_THEMES["Ubuntu Dark (Défaut)"]),
+            redraw=False,
+        )
         body.append(self.spectrum)
 
         # Panneau Sortie, Micro, Preamp & Anti-Explosions (GR Meter)
@@ -1912,8 +4296,7 @@ X-GNOME-Autostart-enabled=true
         out_row.append(out_lbl)
 
         sink_labels = [desc for _, desc, _ in self.sinks] or ["Sortie système par défaut"]
-        self.out_dd = Gtk.DropDown.new_from_strings(sink_labels)
-        self.out_dd.set_size_request(230, -1)
+        self.out_dd = self._make_fixed_dropdown(sink_labels)
         for i, (name, _, _) in enumerate(self.sinks):
             if name == self.target_sink:
                 self.out_dd.set_selected(i)
@@ -1945,8 +4328,7 @@ X-GNOME-Autostart-enabled=true
         in_row.append(in_lbl)
 
         src_labels = [desc for _, desc, _ in self.sources] or ["Aucun micro détecté"]
-        self.in_dd = Gtk.DropDown.new_from_strings(src_labels)
-        self.in_dd.set_size_request(230, -1)
+        self.in_dd = self._make_fixed_dropdown(src_labels)
         for i, (name, _, _) in enumerate(self.sources):
             if name == self.target_source:
                 self.in_dd.set_selected(i)
@@ -2012,7 +4394,8 @@ X-GNOME-Autostart-enabled=true
         io_panel.append(ctrl_row)
 
         # Balance Gauche / Droite (L/R)
-        bal_row = Gtk.Box(spacing=10)
+        self.bal_row = Gtk.Box(spacing=10)
+        bal_row = self.bal_row
         bal_lbl = Gtk.Label(label="Balance", width_chars=7, xalign=0)
         bal_lbl.add_css_class("dim-text")
         bal_row.append(bal_lbl)
@@ -2046,7 +4429,9 @@ X-GNOME-Autostart-enabled=true
         body.append(io_panel)
 
         # 10 bandes EQ
-        eq_area = Gtk.Box(spacing=6, vexpand=True)
+        self.eq_area = Gtk.Box(spacing=6, vexpand=True)
+        eq_area = self.eq_area
+        eq_area.add_css_class("eq-deck")
         db_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=24, margin_bottom=6)
         for txt in ("+12 dB", "+6 dB", "0 dB", "-6 dB", "-12 dB"):
             l = Gtk.Label(label=txt, xalign=1, vexpand=True)
@@ -2115,7 +4500,27 @@ X-GNOME-Autostart-enabled=true
         self.lim_switch = make_toggle("Limiter", data.get("limiter", True), "Compresseur / Limiteur anti-explosions")
         eq_page.append(bot)
 
-        p1 = self.stack.add_titled(eq_page, "eq", "Égaliseur")
+        # Vue dédiée Studio 76 (copie conforme 2 colonnes + VU-mètres G/D + potentiomètres rotatifs)
+        self.s76_view = self._build_studio76_view(data, sink_labels, src_labels, mvol, mmuted, micv, micm)
+        self.s76_view.set_visible(False)
+        eq_page_wrapper.append(self.s76_view)
+
+        # Vue dédiée Pop Comic (copie conforme cases BD + chat POP! + 10 faders jaunes)
+        self.comic_view = self._build_comic_view(data, sink_labels, src_labels, mvol, mmuted, micv, micm)
+        self.comic_view.set_visible(False)
+        eq_page_wrapper.append(self.comic_view)
+
+        # Vue dédiée Nébuleuse (copie conforme sidebar + ondes spatiales + pilules)
+        self.neb_view = self._build_nebula_view(data, sink_labels, src_labels, mvol, mmuted, micv, micm)
+        self.neb_view.set_visible(False)
+        eq_page_wrapper.append(self.neb_view)
+
+        # Vue dédiée Winamp CRT Retro (copie conforme 2 colonnes + écran CRT + rack bleu-gris)
+        self.win_view = self._build_winamp_view(data, sink_labels, src_labels, mvol, mmuted, micv, micm)
+        self.win_view.set_visible(False)
+        eq_page_wrapper.append(self.win_view)
+
+        p1 = self.stack.add_titled(eq_page_wrapper, "eq", "Égaliseur")
         p1.set_icon_name("multimedia-equalizer-symbolic")
 
         # ==================== PAGE 2 : MIXEUR PAR APPLICATION ====================
@@ -2272,6 +4677,9 @@ X-GNOME-Autostart-enabled=true
             self.refresh_mixer_ui() if s.get_visible_child_name() == "mixer" else None
         ))
         root.append(self.stack)
+
+        # Applique le layout du thème actif (ex: mode Sumi-e grand graphique)
+        self.apply_theme(self.theme_name, save=False)
 
         # Démarrage moteurs + télémétrie + tray
         self.push_dsp()
