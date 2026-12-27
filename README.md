@@ -13,8 +13,8 @@
   <img src="https://img.shields.io/badge/Audio-PipeWire-4A90E2?style=flat-square" alt="PipeWire" />
   <img src="https://img.shields.io/badge/UI-GTK4%20%2F%20Libadwaita-2E7D32?style=flat-square" alt="GTK4" />
   <img src="https://img.shields.io/badge/DSP-C%20%2F%20LADSPA-555555?style=flat-square" alt="C DSP" />
-  <a href="https://github.com/Chrisnox-209/better-call-sound/releases/tag/v1.0.0">
-    <img src="https://img.shields.io/badge/Release-v1.0.0-E95420?style=flat-square" alt="Release v1.0.0" />
+  <a href="https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.0.0">
+    <img src="https://img.shields.io/badge/Release-v2.0.0-E95420?style=flat-square" alt="Release v2.0.0" />
   </a>
 </p>
 
@@ -32,16 +32,19 @@ Sur **Netflix**, **YouTube** ou dans les films d'action, les explosions et la mu
 
 ## Fonctionnalités
 
-- **Égaliseur 10 bandes temps réel** : `31 Hz`, `63 Hz`, `125 Hz`, `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, `8 kHz`, `16 kHz`.
-- **Visualiseur de spectre 36 bandes** + courbe EQ lisse animée en direct (dégradé orange → violet).
-- **Contrôle audio complet** :
-  - Sélection de la **Sortie audio** + curseur **Volume général** (`0 %` – `150 %`) + bouton **Muet**.
-  - Sélection du **Micro (Entrée)** + curseur **Volume micro** (`0 %` – `150 %`) + bouton **Muet**.
-- **Préréglages prêts à l'emploi + personnalisés** :
-  - `Dialogues (Netflix)`, `Dialogues forts`, `Mode nuit`, `Bass Boost (Custom)`, `Cinéma équilibré`, `Normal (à plat)`.
-  - Boutons **Save** et **Add Preset** pour créer vos propres profils.
-- **Effets intégrés** : `Bass Enhancer`, `Stereo Widener`, `Limiter` (Anti-Explosions).
-- **Icône dans la barre supérieure Ubuntu (System Tray)** : fermez la fenêtre tout en gardant le son traité en arrière-plan, et changez de préréglage ou quittez l'app depuis la barre supérieure.
+- **Égaliseur 10 bandes temps réel** : `31 Hz`, `63 Hz`, `125 Hz`, `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, `8 kHz`, `16 kHz` + **édition directe à la souris sur la courbe du spectre**.
+- **Anti-Explosions + GR Meter en direct** : curseur d'intensité (`0 %` – `100 %`) et jauge visuelle de réduction de gain (`-dB`) en temps réel.
+- **Visualiseur de spectre 36 bandes** + courbe EQ lisse animée (dégradé orange → violet).
+- **Contrôle audio complet + Hot-plug automatique** :
+  - Sélection de la **Sortie audio**, **Volume général** (`0 %` – `150 %`), **Muet** et **Balance Gauche / Droite (`G` / `Centre` / `D`)**.
+  - Sélection du **Micro**, **Volume micro** (`0 %` – `150 %`) et **Muet**.
+  - Détection automatique des périphériques USB / Bluetooth branchés ou débranchés.
+- **Mixeur par application** (onglet **Mixeur**) : volume indépendant (`0 %` – `150 %`) et muet pour chaque application en lecture (Brave, Discord, Spotify, VLC…).
+- **Traitement Micro en temps réel** (onglet **Micro**) : **Noise Gate** (seuil réglable), **Filtre vocal** (anti-souffle 85 Hz + clarté voix), **Gain vocal**, **VU-mètre en direct** et **Retour micro / Sidetone** (`S'écouter en direct`).
+- **Paramètres (`⚙`)** : **Démarrage automatique avec Ubuntu** (`--minimized`) et **Profils automatiques par application** (ex. VLC → `Dialogues (Netflix)`, Spotify → `Bass Boost`).
+- **Préréglages intégrés & personnalisés** : `Dialogues (Netflix)`, `Dialogues forts`, `Mode nuit`, `Bass Boost (Custom)`, `Cinéma équilibré`, `Normal (à plat)` + **Ajouter / Renommer / Supprimer / Importer / Exporter (`.json`)**.
+- **Effets intégrés** : `Bass Enhancer`, `Stereo Widener`, `Limiter`.
+- **Icône dans la barre supérieure Ubuntu (System Tray)** : fermez la fenêtre tout en gardant le son traité en arrière-plan.
 
 ---
 
@@ -67,10 +70,10 @@ cd better-call-sound
 
 ### Option 2 — Depuis la Release
 
-Téléchargez l'archive [`better-call-sound-v1.0.0-ubuntu.tar.gz`](https://github.com/Chrisnox-209/better-call-sound/releases/tag/v1.0.0), puis :
+Téléchargez l'archive [`better-call-sound-v2.0.0-ubuntu.tar.gz`](https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.0.0), puis :
 
 ```bash
-tar -xzf better-call-sound-v1.0.0-ubuntu.tar.gz
+tar -xzf better-call-sound-v2.0.0-ubuntu.tar.gz
 ./install.sh
 ```
 
