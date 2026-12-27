@@ -5,7 +5,7 @@
 <h1 align="center">Better Call Sound</h1>
 
 <p align="center">
-  <strong>Égaliseur audio système 10 bandes en temps réel pour Ubuntu (PipeWire) avec mode Dialogues / Anti-Explosions.</strong>
+  <strong>Égaliseur audio système 10 bandes en temps réel pour Ubuntu (PipeWire) avec mode Dialogues / Anti-Explosions et Studio de Thèmes multi-styles.</strong>
 </p>
 
 <p align="center">
@@ -13,10 +13,34 @@
   <img src="https://img.shields.io/badge/Audio-PipeWire-4A90E2?style=flat-square" alt="PipeWire" />
   <img src="https://img.shields.io/badge/UI-GTK4%20%2F%20Libadwaita-2E7D32?style=flat-square" alt="GTK4" />
   <img src="https://img.shields.io/badge/DSP-C%20%2F%20LADSPA-555555?style=flat-square" alt="C DSP" />
-  <a href="https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.0.0">
-    <img src="https://img.shields.io/badge/Release-v2.0.0-E95420?style=flat-square" alt="Release v2.0.0" />
+  <a href="https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.1.0">
+    <img src="https://img.shields.io/badge/Release-v2.1.0-E95420?style=flat-square" alt="Release v2.1.0" />
   </a>
 </p>
+
+<p align="center">
+  <img src="screenshots/ubuntu-dark.jpg" alt="Better Call Sound — Ubuntu Dark" width="820" />
+</p>
+
+---
+
+## Galerie des thèmes (14 thèmes + Studio de Thèmes)
+
+**Better Call Sound** embarque un **Studio de Thèmes** complet (changement instantané sans coupure audio + créateur de thèmes JSON dans `~/.config/zaudio/themes/`) et **14 thèmes** aux styles visuels dédiés :
+
+| Sumi-e (Encre japonaise) | Studio 76 (Analogique 70s) |
+| :---: | :---: |
+| ![Sumi-e](screenshots/sumi-e.jpg) | ![Studio 76](screenshots/studio-76.jpg) |
+
+| Pop Comic | Nébuleuse |
+| :---: | :---: |
+| ![Pop Comic](screenshots/pop-comic.jpg) | ![Nébuleuse](screenshots/nebuleuse.jpg) |
+
+| Steampunk Tubes | Winamp CRT Retro |
+| :---: | :---: |
+| ![Steampunk Tubes](screenshots/steampunk-tubes.jpg) | ![Winamp CRT Retro](screenshots/winamp-crt.jpg) |
+
+> **Autres thèmes intégrés** : `Ubuntu Dark (Défaut)`, `Gaming Carbon`, `RGB Gamer`, `Cyber Sci-Fi`, `Synthwave Outrun`, `Hi-Fi Vintage`, `Clean Light`, `Windows XP Luna` + création/import/export de thèmes personnalisés (`.json`).
 
 ---
 
@@ -25,18 +49,18 @@
 Sur **Netflix**, **YouTube** ou dans les films d'action, les explosions et la musique sont souvent beaucoup trop fortes par rapport aux dialogues. **Better Call Sound** règle ce problème sur tout votre système Ubuntu grâce à :
 
 - Un **égaliseur 10 bandes en temps réel** (`31 Hz` à `16 kHz`) + **Preamp** (`-12 dB` à `+12 dB`).
-- Un **compresseur dynamique / limiteur anti-explosions** intégré (`Limiter`) qui réduit automatiquement les pics trop forts tout en gardant les voix claires et audibles.
+- Un **compresseur dynamique / limiteur anti-explosions** intégré (`Limiter`) avec **GR Meter en direct** qui réduit automatiquement les pics trop forts tout en gardant les voix claires et audibles.
 - **Zéro coupure, zéro pause** : un moteur DSP natif en C communique en mémoire partagée (`/dev/shm`), donc vos films ne se mettent jamais en pause quand vous ajustez les curseurs.
 
 ---
 
 ## Fonctionnalités
 
-- **Égaliseur 10 bandes temps réel** : `31 Hz`, `63 Hz`, `125 Hz`, `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, `8 kHz`, `16 kHz` + **édition directe à la souris sur la courbe du spectre**.
+- **Égaliseur 10 bandes temps réel** : `31 Hz` à `16 kHz` + **édition directe à la souris sur la courbe du spectre**.
 - **Anti-Explosions + GR Meter en direct** : curseur d'intensité (`0 %` – `100 %`) et jauge visuelle de réduction de gain (`-dB`) en temps réel.
-- **Visualiseur de spectre 36 bandes** + courbe EQ lisse animée (dégradé orange → violet).
+- **Studio de Thèmes** : 14 thèmes aux interfaces dédiées (VU-mètres à aiguilles, potentiomètres rotatifs alu brossé, tubes à vide, écran CRT, paysage Sumi-e, cases BD, ondes Nébuleuse…) + créateur visuel & import/export `.json`.
 - **Contrôle audio complet + Hot-plug automatique** :
-  - Sélection de la **Sortie audio**, **Volume général** (`0 %` – `150 %`), **Muet** et **Balance Gauche / Droite (`G` / `Centre` / `D`)**.
+  - Sélection de la **Sortie audio** (largeur fixe), **Volume général** (`0 %` – `150 %`), **Muet** et **Balance Gauche / Droite (`G` / `Centre` / `D`)**.
   - Sélection du **Micro**, **Volume micro** (`0 %` – `150 %`) et **Muet**.
   - Détection automatique des périphériques USB / Bluetooth branchés ou débranchés.
 - **Mixeur par application** (onglet **Mixeur**) : volume indépendant (`0 %` – `150 %`) et muet pour chaque application en lecture (Brave, Discord, Spotify, VLC…).
@@ -50,7 +74,7 @@ Sur **Netflix**, **YouTube** ou dans les films d'action, les explosions et la mu
 
 ## Prérequis (Ubuntu)
 
-- **PipeWire** (`pipewire`, `pw-dump`, `wpctl` — inclus par défaut sur Ubuntu 22.10+)
+- **PipeWire** (`pipewire`, `pw-dump`, `wpctl`, `pw-loopback` — inclus par défaut sur Ubuntu 22.10+)
 - **Python 3** avec GTK 4, Libadwaita et PyCairo :
   ```bash
   sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-cairo gcc
@@ -70,10 +94,10 @@ cd better-call-sound
 
 ### Option 2 — Depuis la Release
 
-Téléchargez l'archive [`better-call-sound-v2.0.0-ubuntu.tar.gz`](https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.0.0), puis :
+Téléchargez l'archive [`better-call-sound-v2.1.0-ubuntu.tar.gz`](https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.1.0), puis :
 
 ```bash
-tar -xzf better-call-sound-v2.0.0-ubuntu.tar.gz
+tar -xzf better-call-sound-v2.1.0-ubuntu.tar.gz
 ./install.sh
 ```
 
@@ -89,11 +113,11 @@ better-call-sound
 
 | Fichier | Rôle |
 | --- | --- |
-| `zaudio_dsp.c` | Moteur DSP temps réel en C (plugin LADSPA : EQ 10 bandes, compresseur/limiteur, FFT 36 bandes, mémoire partagée) |
-| `zaudio.py` | Interface GTK4 / Libadwaita, visualiseur Cairo, contrôle PipeWire/WirePlumber et icône barre supérieure Ubuntu |
-| `install.sh` | Compile le moteur DSP et installe l'application, l'icône et le lanceur `.desktop` dans `~/.local/` |
-| `uninstall.sh` | Supprime proprement l'application et le lanceur |
-| `logo.png` / `zaudio.svg` | Logo de l'interface et icône Ubuntu |
+| `zaudio_dsp.c` | Moteur DSP temps réel en C (plugin LADSPA dual : EQ 10 bandes, balance L/R, compresseur/GR Meter, FFT 36 bandes + Noise Gate & filtre vocal micro) |
+| `zaudio.py` | Interface GTK4 / Libadwaita, vues dédiées par thème, VU-mètres/potentiomètres Cairo, mixeur, micro, autostart et icône barre supérieure |
+| `themes.py` | Moteur de thèmes multi-styles (14 thèmes intégrés + gestion JSON dans `~/.config/zaudio/themes/`) |
+| `install.sh` / `uninstall.sh` | Compilation du DSP et installation/désinstallation complète sur Ubuntu (`~/.local/`) |
+| `screenshots/` | Captures d'écran des différents thèmes pour la documentation |
 
 ---
 
