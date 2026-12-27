@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+*.so
+*.tar.gz
+*.deb
+.DS_Store
+*.desktop
