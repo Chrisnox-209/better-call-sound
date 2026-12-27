@@ -38,7 +38,7 @@
 
 | Steampunk Tubes | Winamp CRT Retro |
 | :---: | :---: |
-| ![Steampunk Tubes](screenshots/app-steampunk-tubes.jpg) | ![Winamp CRT Retro](screenshots/app-winamp-crt.jpg) |
+| ![Steampunk Tubes](screenshots/app-steampunk-tubes.jpg) | ![Winamp CRT Retro](screenshots/app-winamp-crt-v2.jpg) |
 
 > **Autres thèmes intégrés** : `Ubuntu Dark (Défaut)`, `Gaming Carbon`, `RGB Gamer`, `Cyber Sci-Fi`, `Synthwave Outrun`, `Hi-Fi Vintage`, `Clean Light`, `Windows XP Luna` + création/import/export de thèmes personnalisés (`.json`).
 
