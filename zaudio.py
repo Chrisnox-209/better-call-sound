@@ -1131,25 +1131,34 @@ class SpectrumWidget(Gtk.Picture):
             cr.set_line_width(6.0)
             cr.stroke()
 
-        # Trait principal de la courbe
-        trace_curve()
-        if style == "sumi_e":
-            cr.set_source_rgb(0.84, 0.16, 0.16)
-            cr.set_line_width(2.8)
-        elif style == "pop_comic":
-            cr.set_source_rgb(1.0, 0.84, 0.04)
-            cr.set_line_width(3.2)
+        # Trait principal de la courbe (masqué sur CRT Rétro pour garder le pur look Winamp LED)
+        if style != "crt_retro":
+            trace_curve()
+            if style == "sumi_e":
+                cr.set_source_rgb(0.84, 0.16, 0.16)
+                cr.set_line_width(2.8)
+            elif style == "pop_comic":
+                cr.set_source_rgb(1.0, 0.84, 0.04)
+                cr.set_line_width(3.2)
+            else:
+                stroke_grad = cairo.LinearGradient(0, 0, w, 0)
+                for idx, col_hex in enumerate(stops):
+                    pos = idx / max(1, len(stops) - 1)
+                    rgb = theme_mod.hex_to_rgb(col_hex)
+                    if not spec_is_light:
+                        rgb = tuple(min(1.0, c + 0.18) for c in rgb)
+                    stroke_grad.add_color_stop_rgba(pos, rgb[0], rgb[1], rgb[2], 0.98)
+                cr.set_source(stroke_grad)
+                cr.set_line_width(2.5)
+            cr.stroke()
         else:
-            stroke_grad = cairo.LinearGradient(0, 0, w, 0)
-            for idx, col_hex in enumerate(stops):
-                pos = idx / max(1, len(stops) - 1)
-                rgb = theme_mod.hex_to_rgb(col_hex)
-                if not spec_is_light:
-                    rgb = tuple(min(1.0, c + 0.18) for c in rgb)
-                stroke_grad.add_color_stop_rgba(pos, rgb[0], rgb[1], rgb[2], 0.98)
-            cr.set_source(stroke_grad)
-            cr.set_line_width(2.5)
-        cr.stroke()
+            # Reflet bombé verre CRT en haut de l'écran
+            gl = cairo.LinearGradient(0, 0, 0, h * 0.35)
+            gl.add_color_stop_rgba(0.0, 0.85, 1.0, 0.90, 0.16)
+            gl.add_color_stop_rgba(1.0, 0.85, 1.0, 0.90, 0.0)
+            cr.set_source(gl)
+            cr.rectangle(0, 0, w, h * 0.35)
+            cr.fill()
 
         # Reflet vitré diagonal sur Gaming & Hi-Fi Vintage
         if style in ("gaming", "hifi_vintage"):
@@ -1171,27 +1180,29 @@ class SpectrumWidget(Gtk.Picture):
                 cr.line_to(cx, cy + dy)
                 cr.stroke()
 
-        # Nœuds interactifs sur la courbe
+        # Nœuds interactifs sur la courbe (masqués sur CRT Rétro pour garder le pur look Winamp)
         acc_rgb = theme_mod.hex_to_rgb(self.theme.get("accent", "#E95420"))
-        for i, (px, py) in enumerate(pts):
-            active = (i == self._drag_band)
-            rad = 6.0 if active else (4.6 if style in ("sumi_e", "pop_comic") else 3.8)
-            cr.arc(px, py, rad, 0, 2 * math.pi)
-            if active:
-                cr.set_source_rgba(acc_rgb[0], acc_rgb[1], acc_rgb[2], 1.0)
-            else:
-                cr.set_source_rgba(1.0, 1.0, 1.0, 0.95)
-            cr.fill_preserve()
-            if style == "sumi_e":
-                cr.set_source_rgb(0.84, 0.16, 0.16)
-                cr.set_line_width(2.0)
-            elif style == "pop_comic":
-                cr.set_source_rgb(0.05, 0.05, 0.05)
-                cr.set_line_width(2.0)
-            else:
-                cr.set_source_rgba(acc_rgb[0], acc_rgb[1], acc_rgb[2], 0.9) if spec_is_light else cr.set_source_rgba(0.12, 0.12, 0.12, 0.85)
-                cr.set_line_width(1.4)
-            cr.stroke()
+        if style != "crt_retro":
+            for i, (px, py) in enumerate(pts):
+                active = (i == self._drag_band)
+                rad = 6.0 if active else (4.6 if style in ("sumi_e", "pop_comic") else 3.8)
+                cr.new_path()
+                cr.arc(px, py, rad, 0, 2 * math.pi)
+                if active:
+                    cr.set_source_rgba(acc_rgb[0], acc_rgb[1], acc_rgb[2], 1.0)
+                else:
+                    cr.set_source_rgba(1.0, 1.0, 1.0, 0.95)
+                cr.fill_preserve()
+                if style == "sumi_e":
+                    cr.set_source_rgb(0.84, 0.16, 0.16)
+                    cr.set_line_width(2.0)
+                elif style == "pop_comic":
+                    cr.set_source_rgb(0.05, 0.05, 0.05)
+                    cr.set_line_width(2.0)
+                else:
+                    cr.set_source_rgba(acc_rgb[0], acc_rgb[1], acc_rgb[2], 0.9) if spec_is_light else cr.set_source_rgba(0.12, 0.12, 0.12, 0.85)
+                    cr.set_line_width(1.4)
+                cr.stroke()
 
         # Bordure du cadre
         cr.reset_clip()
@@ -3953,6 +3964,10 @@ X-GNOME-Autostart-enabled=true
         for idx, (freq_txt, g) in enumerate(zip(BAND_LABELS, data["gains"])):
             col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
 
+            k_top = Gtk.Box(halign=Gtk.Align.CENTER)
+            k_top.add_css_class("win-mini-knob")
+            col.append(k_top)
+
             s = Gtk.Scale.new_with_range(Gtk.Orientation.VERTICAL, -12.0, 12.0, 0.5)
             s.set_inverted(True)
             s.set_vexpand(True)
@@ -3974,6 +3989,10 @@ X-GNOME-Autostart-enabled=true
             led = Gtk.Box(halign=Gtk.Align.CENTER)
             led.add_css_class("win-led")
             col.append(led)
+
+            k_bot = Gtk.Box(halign=Gtk.Align.CENTER)
+            k_bot.add_css_class("win-mini-knob")
+            col.append(k_bot)
 
             fl = Gtk.Label(label=freq_txt)
             fl.add_css_class("db-label")
@@ -4014,8 +4033,8 @@ X-GNOME-Autostart-enabled=true
             get_spec_cb=lambda: self.dsp.read_telemetry()[3],
             on_band_drag_cb=self.on_curve_drag,
         )
-        self.win_spectrum.set_size_request(-1, 175)
-        self.win_spectrum.set_vexpand(True)
+        self.win_spectrum.set_size_request(-1, 185)
+        self.win_spectrum.set_vexpand(False)
         self.win_spectrum.set_theme(theme_mod.BUILTIN_THEMES["Winamp CRT Retro"], redraw=False)
         crt_in.append(self.win_spectrum)
         right.append(crt_box)
@@ -4112,10 +4131,21 @@ X-GNOME-Autostart-enabled=true
         right.append(io_box)
         cols.append(right)
 
-        # ---- Barre inférieure XP beige : Reset | Add Preset | Apply System-wide ... ☑ Bass ☑ Stereo ☑ Limiter ----
-        bot = Gtk.Box(spacing=10)
-        bot.add_css_class("win-bottom")
+        # ---- Barre inférieure XP beige (onglets XP en haut + boutons & options colorées en bas) ----
+        bot_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        bot_wrap.add_css_class("win-bottom")
 
+        tabs_r = Gtk.Box(spacing=3)
+        for lbl, tname, is_act in (("Égaliseur", "eq", True), ("Mixeur", "mixer", False), ("Micro", "mic", False)):
+            tb = Gtk.Button(label=lbl)
+            tb.add_css_class("win-tab")
+            if is_act:
+                tb.add_css_class("win-tab-active")
+            tb.connect("clicked", lambda _b, t=tname: self.stack.set_visible_child_name(t))
+            tabs_r.append(tb)
+        bot_wrap.append(tabs_r)
+
+        bot = Gtk.Box(spacing=10)
         for lbl, cb in (
             ("Reset", self.on_reset),
             ("Add Preset", self.on_add_preset),
@@ -4128,18 +4158,24 @@ X-GNOME-Autostart-enabled=true
 
         bot.append(Gtk.Box(hexpand=True))
 
-        def _w_chk(title, target_sw):
+        def _w_chk(title, target_sw, pill_cls):
+            cbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
             cb = Gtk.CheckButton(label=title, active=target_sw.get_active())
             cb.connect("toggled", lambda c: (
                 target_sw.set_active(c.get_active()) if not self.loading else None
             ))
-            bot.append(cb)
+            pill = Gtk.Box()
+            pill.add_css_class(pill_cls)
+            cbox.append(cb)
+            cbox.append(pill)
+            bot.append(cbox)
             return cb
 
-        self.win_bass_chk = _w_chk("Bass Enhancer", self.bass_switch)
-        self.win_wide_chk = _w_chk("Stereo Widener", self.wide_switch)
-        self.win_lim_chk = _w_chk("Limiter", self.lim_switch)
-        view.append(bot)
+        self.win_bass_chk = _w_chk("Bass Enhancer", self.bass_switch, "win-pill-green")
+        self.win_wide_chk = _w_chk("Stereo Widener", self.wide_switch, "win-pill-green")
+        self.win_lim_chk = _w_chk("Limiter", self.lim_switch, "win-pill-orange")
+        bot_wrap.append(bot)
+        view.append(bot_wrap)
 
         return view
 

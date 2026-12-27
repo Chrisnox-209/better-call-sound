@@ -311,27 +311,71 @@ headerbar {{
     box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #a8a28e;
 }}
 .win-io {{
-    background-image: linear-gradient(180deg, #a6b9cc 0%, #869db5 100%);
-    border: 2px solid #596c80;
+    background-image: linear-gradient(180deg, #9fb4c9 0%, #7d94ad 100%);
+    border: 2px solid #53667a;
     border-radius: 4px;
     box-shadow: inset 1px 1px 0 rgba(255,255,255,0.55), inset -1px -1px 0 rgba(0,0,0,0.28);
 }}
 .win-io label {{
-    color: #141b24;
+    color: #f5f8fc;
     font-weight: 700;
+    text-shadow: 0 1px 1px rgba(0,0,0,0.4);
+}}
+.win-io dropdown label {{
+    color: #141a21;
+    font-weight: 600;
+    text-shadow: none;
 }}
 .win-led {{
     background-image: radial-gradient(circle at 35% 35%, #b9ffca, #22c55e 65%, #15803d);
     border: 1px solid #0e4f26;
     border-radius: 99px;
-    min-width: 8px;
-    min-height: 8px;
+    min-width: 7px;
+    min-height: 7px;
     box-shadow: 0 0 5px rgba(34,197,94,0.85);
+}}
+.win-mini-knob {{
+    background-image: radial-gradient(circle at 35% 30%, #ffffff, #c8d2dc 55%, #6e7d8c 100%);
+    border: 1px solid #3c4854;
+    border-radius: 99px;
+    min-width: 16px;
+    min-height: 16px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.45);
 }}
 .win-bottom {{
     background-image: linear-gradient(180deg, #f4f1e4, #e3decb);
     border-top: 2px solid #9e9987;
-    padding: 8px 14px;
+    padding: 6px 12px 10px 12px;
+}}
+button.win-tab {{
+    background-image: linear-gradient(180deg, #f7f5ec, #dfd9c6);
+    border: 1px solid #918c7b;
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+    padding: 3px 14px;
+    color: #222222;
+    font-weight: 600;
+    min-height: 24px;
+}}
+button.win-tab-active {{
+    background-image: linear-gradient(180deg, #ffffff, #f4f1e4);
+    border-top: 3px solid #e68a1e;
+    color: #000000;
+    font-weight: 700;
+}}
+.win-pill-green {{
+    background-image: linear-gradient(90deg, #43b84b, #95e06c 55%, #b5b8b1 56%, #d4d1c5);
+    border: 1px solid #6e6c60;
+    border-radius: 99px;
+    min-width: 96px;
+    min-height: 12px;
+}}
+.win-pill-orange {{
+    background-image: linear-gradient(90deg, #f09526, #f7c35c 72%, #b5b8b1 73%, #d4d1c5);
+    border: 1px solid #6e6c60;
+    border-radius: 99px;
+    min-width: 96px;
+    min-height: 12px;
 }}
 .topbar, .bottombar {{
     background-image: linear-gradient(180deg, #dfe6ee, #b8c4d2);
@@ -354,37 +398,48 @@ button.za-btn:hover {{
     background-image: linear-gradient(180deg, #ffffff 0%, #eef4fc 100%);
     border-color: #2b6cd6;
 }}
+button.mute-btn {{
+    background-image: linear-gradient(180deg, #ffffff, #d9dfe6);
+    border: 1px solid #596775;
+    color: #1e262e;
+}}
+button.mute-btn.muted {{
+    background-image: linear-gradient(180deg, #e88076, #c95147);
+    border: 1px solid #8a332b;
+    color: #ffffff;
+}}
 scale.vertical trough {{
-    min-width: 6px;
-    background-color: #262e36;
-    border: 1px solid #b5c4d4;
-    box-shadow: inset 1px 1px 2px rgba(0,0,0,0.75);
+    min-width: 4px;
+    background-color: #232b33;
+    border: 1px solid #a8b9ca;
+    box-shadow: inset 1px 1px 2px rgba(0,0,0,0.8);
 }}
 scale.vertical highlight {{
-    background-image: linear-gradient(0deg, #22c55e 0%, #a3e635 65%, #eab308 100%);
+    background-image: linear-gradient(0deg, #22c55e 0%, #a3e635 60%, #eab308 100%);
+    min-width: 4px;
 }}
 scale.vertical slider {{
     min-width: 24px;
     min-height: 15px;
     border-radius: 2px;
-    background-image: linear-gradient(180deg, #ffffff 0%, #d4dce4 45%, #7c8896 50%, #d4dce4 55%, #b5c0cc 100%);
+    background-image: linear-gradient(180deg, #ffffff 0%, #d4dce4 44%, #7c8896 50%, #d4dce4 56%, #b5c0cc 100%);
     border: 1px solid #45515c;
     box-shadow: 0 2px 3px rgba(0,0,0,0.45);
 }}
 scale.horizontal trough {{
-    min-height: 5px;
+    min-height: 4px;
     background-color: #465361;
-    border: 1px solid #c2d0de;
+    border: 1px solid #b8c8d8;
 }}
 scale.horizontal highlight {{
     background-image: none;
-    background-color: #2f7ae5;
+    background-color: #465361;
 }}
 scale.horizontal slider {{
-    min-width: 13px;
+    min-width: 12px;
     min-height: 20px;
     border-radius: 2px;
-    background-image: linear-gradient(90deg, #ffffff, #c8d2dc, #aeb9c4);
+    background-image: linear-gradient(90deg, #ffffff, #cdd6e0, #aab5c2);
     border: 1px solid #45515c;
 }}
 """
