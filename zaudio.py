@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Better Call Sound v2.0 – Égaliseur système Ubuntu 10 bandes en temps réel (sans coupure).
+"""Better Call Sound v2.2.0 – Égaliseur système Ubuntu 10 bandes en temps réel (sans coupure).
 
 Fonctionnalités :
 - Égaliseur 10 bandes + courbe interactive sur le spectre (édition à la souris)
@@ -1602,13 +1602,15 @@ MENU_XML = """
 
 
 class UbuntuTray:
+    QUICK_PRESETS = ("Dialogues (Netflix)", "Dialogues forts", "Mode nuit", "Bass Boost (Custom)", "Normal (à plat)")
+
     def __init__(self, app):
         self.app = app
         self.bus = None
         self.reg_ids = []
         self.revision = 1
         self.active = False
-        self._items = []
+        self._device_ids = {}
         try:
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
             sni_info = Gio.DBusNodeInfo.new_for_xml(SNI_XML)
@@ -1634,24 +1636,39 @@ class UbuntuTray:
             self.active = False
 
     def _build_menu_items(self):
-        items = [
-            (1, "Afficher / Masquer", None, None),
-            (2, "Égaliseur actif", "checkmark", 1 if self.app.eq_switch.get_active() else 0),
-            (3, None, "separator", None),
-        ]
-        quick = ["Dialogues (Netflix)", "Dialogues forts", "Mode nuit", "Bass Boost (Custom)", "Normal (à plat)"]
-        sel_idx = self.app.preset_dd.get_selected()
-        names = list(self.app.presets.keys())
-        cur_name = names[sel_idx] if 0 <= sel_idx < len(names) else ""
-        nid = 10
-        for p in quick:
+        items = {
+            0: {"children-display": GLib.Variant("s", "submenu")},
+            1: self._item_props("Afficher / Masquer"),
+            2: self._item_props("Égaliseur actif", "checkmark", self.app.eq_switch.get_active()),
+            3: self._item_props(None, "separator"),
+            4: self._item_props("Sortie audio", "submenu"),
+            5: self._item_props("Source micro", "submenu"),
+            6: self._item_props(None, "separator"),
+        }
+        children = {0: [1, 2, 3, 4, 5, 6], 4: [], 5: []}
+        for parent, devices, target, empty in (
+            (4, self.app.sinks, self.app.target_sink, "Aucune sortie détectée"),
+            (5, self.app.sources, self.app.target_source, "Aucun micro détecté"),
+        ):
+            for name, label, _ in devices:
+                # Un clic en attente doit toujours désigner le même périphérique après un hot-plug.
+                iid = self._device_ids.setdefault((parent, name), 100 + len(self._device_ids))
+                items[iid] = self._item_props(label.replace("_", "__"), "radio", name == target)
+                children[parent].append(iid)
+            if not devices:
+                iid = parent + 3
+                items[iid] = self._item_props(empty, "disabled")
+                children[parent].append(iid)
+
+        cur_name = self.app._current_preset_name()
+        for iid, p in enumerate(self.QUICK_PRESETS, 10):
             if p in self.app.presets:
-                items.append((nid, p, "radio", 1 if p == cur_name else 0))
-                nid += 1
-        items.append((98, None, "separator", None))
-        items.append((99, "Quitter Better Call Sound", None, None))
-        self._items = items
-        return items
+                items[iid] = self._item_props(p, "radio", p == cur_name)
+                children[0].append(iid)
+        items[98] = self._item_props(None, "separator")
+        items[99] = self._item_props("Quitter Better Call Sound")
+        children[0].extend((98, 99))
+        return items, children
 
     def notify_updated(self):
         if not self.active or not self.bus:
@@ -1694,36 +1711,47 @@ class UbuntuTray:
             return GLib.Variant("s", "normal")
         return None
 
-    def _item_props(self, label, kind, state):
+    def _item_props(self, label, kind=None, state=None):
         if kind == "separator":
             return {"type": GLib.Variant("s", "separator"), "visible": GLib.Variant("b", True)}
         d = {
             "label": GLib.Variant("s", label or ""),
-            "enabled": GLib.Variant("b", True),
+            "enabled": GLib.Variant("b", kind != "disabled"),
             "visible": GLib.Variant("b", True),
         }
-        if kind in ("checkmark", "radio"):
+        if kind == "submenu":
+            d["children-display"] = GLib.Variant("s", "submenu")
+        elif kind in ("checkmark", "radio"):
             d["toggle-type"] = GLib.Variant("s", kind)
             d["toggle-state"] = GLib.Variant("i", int(state or 0))
         return d
 
     def _menu_call(self, _c, _s, _p, _i, method, params, invoc):
         if method == "GetLayout":
-            items = self._build_menu_items()
-            children = [
-                GLib.Variant("(ia{sv}av)", (iid, self._item_props(lbl, kind, st), []))
-                for iid, lbl, kind, st in items
-            ]
-            root = (0, {"children-display": GLib.Variant("s", "submenu")}, children)
+            parent, depth, _props = params.unpack()
+            items, children = self._build_menu_items()
+            if parent not in items:
+                invoc.return_dbus_error("com.canonical.dbusmenu.Error.InvalidMenuitem", "Élément inconnu")
+                return
+
+            def layout(iid, remaining):
+                nodes = []
+                if remaining != 0:
+                    for child in children.get(iid, ()):
+                        nodes.append(GLib.Variant("(ia{sv}av)", layout(child, remaining - 1)))
+                return iid, items[iid], nodes
+
+            root = layout(parent, depth)
             invoc.return_value(GLib.Variant("(u(ia{sv}av))", (self.revision, root)))
         elif method == "GetGroupProperties":
             ids = params.unpack()[0]
-            items = {iid: (lbl, kind, st) for iid, lbl, kind, st in self._build_menu_items()}
-            res = [(iid, self._item_props(*items[iid])) for iid in ids if iid in items]
+            items, _ = self._build_menu_items()
+            res = [(iid, items[iid]) for iid in ids if iid in items]
             invoc.return_value(GLib.Variant("(a(ia{sv}))", (res,)))
         elif method == "AboutToShow":
-            self._build_menu_items()
-            invoc.return_value(GLib.Variant("(b)", (True,)))
+            # LayoutUpdated signale déjà les changements. Une reconstruction ici
+            # ferait refermer le sous-menu que GNOME vient d'ouvrir.
+            invoc.return_value(GLib.Variant("(b)", (False,)))
         elif method == "Event":
             iid, ev, _data, _ts = params.unpack()
             if ev == "clicked":
@@ -1739,12 +1767,19 @@ class UbuntuTray:
             self.app.toggle_eq_enabled()
         elif iid == 99:
             self.app.quit_app()
-        else:
-            for item_id, label, kind, _st in self._items:
-                if item_id == iid and kind == "radio" and label in self.app.presets:
-                    names = list(self.app.presets.keys())
-                    self.app.preset_dd.set_selected(names.index(label))
-                    break
+        elif 10 <= iid < 10 + len(self.QUICK_PRESETS):
+            name = self.QUICK_PRESETS[iid - 10]
+            if name in self.app.presets:
+                self.app.preset_dd.set_selected(list(self.app.presets).index(name))
+        elif iid >= 100:
+            for parent, devices, select in (
+                (4, self.app.sinks, self.app.select_output),
+                (5, self.app.sources, self.app.select_input),
+            ):
+                for idx, (name, _, _) in enumerate(devices):
+                    if self._device_ids.get((parent, name)) == iid:
+                        select(idx)
+                        return False
         return False
 
     def unregister(self):
@@ -2255,35 +2290,44 @@ class BetterCallSoundApp(Adw.Application):
         else:
             btn.remove_css_class("muted")
 
+    def _sync_device_selectors(self, refresh_lists=False):
+        """Synchronise les vues et le menu sans relancer les moteurs audio."""
+        self.loading = True
+        try:
+            for devices, target, dropdowns, empty in (
+                (self.sinks, self.target_sink,
+                 (self.out_dd, self.s76_out_dd, self.comic_out_dd, self.neb_out_dd, self.win_out_dd),
+                 "Sortie système par défaut"),
+                (self.sources, self.target_source,
+                 (self.in_dd, self.mic_tab_dd, self.s76_in_dd, self.comic_in_dd, self.neb_in_dd, self.win_in_dd),
+                 "Aucun micro détecté"),
+            ):
+                labels = [desc for _, desc, _ in devices]
+                idx = next((i for i, (name, _, _) in enumerate(devices) if name == target), len(labels))
+                if idx == len(labels):
+                    labels.append("Sélectionner…" if devices else empty)
+                update_model = refresh_lists or dropdowns[0].get_model().get_n_items() != len(labels)
+                if update_model:
+                    model = Gtk.StringList.new(labels)
+                for dd in dropdowns:
+                    if update_model:
+                        dd.set_model(model)
+                    dd.set_selected(idx)
+        finally:
+            self.loading = False
+        if self.tray:
+            self.tray.notify_updated()
+
     def poll_system_state(self):
         """Hot-plug périphériques + synchro volumes + mixeur apps + profils automatiques (toutes les 2s)."""
         dump = pw_dump()
 
         # 1) Hot-plug Sorties & Micros
         new_sinks = list_audio_sinks(dump)
-        if [(n, d) for n, d, _ in new_sinks] != [(n, d) for n, d, _ in self.sinks]:
-            self.sinks = new_sinks
-            self.loading = True
-            labels = [d for _, d, _ in self.sinks] or ["Sortie système par défaut"]
-            self.out_dd.set_model(Gtk.StringList.new(labels))
-            for i, (n, _, _) in enumerate(self.sinks):
-                if n == self.target_sink:
-                    self.out_dd.set_selected(i)
-                    break
-            self.loading = False
-
         new_sources = list_audio_sources(dump)
-        if [(n, d) for n, d, _ in new_sources] != [(n, d) for n, d, _ in self.sources]:
-            self.sources = new_sources
-            self.loading = True
-            labels = [d for _, d, _ in self.sources] or ["Aucun micro détecté"]
-            for dd in (self.in_dd, self.mic_tab_dd):
-                dd.set_model(Gtk.StringList.new(labels))
-                for i, (n, _, _) in enumerate(self.sources):
-                    if n == self.target_source:
-                        dd.set_selected(i)
-                        break
-            self.loading = False
+        if new_sinks != self.sinks or new_sources != self.sources:
+            self.sinks, self.sources = new_sinks, new_sources
+            self._sync_device_selectors(refresh_lists=True)
 
         # 2) Synchro volumes système
         if not self.loading and not self.vol_timer and not self.mic_timer:
@@ -2475,29 +2519,39 @@ class BetterCallSoundApp(Adw.Application):
             self._update_mute_btn(mb, muted, "audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")
 
     def on_output_changed(self, dd, _):
-        if self.loading or not self.sinks:
-            return
-        idx = dd.get_selected()
+        if not self.loading:
+            self.select_output(dd.get_selected())
+
+    def select_output(self, idx):
         if 0 <= idx < len(self.sinks):
             new_sink = self.sinks[idx][0]
             if new_sink != self.target_sink:
                 self.target_sink = new_sink
                 self.orig_sink = new_sink
+                self._sync_device_selectors()
                 self.start_engine()
+                if not self.system_wide:
+                    self.restore_default_sink()
+                if self.sidetone_switch.get_active():
+                    self.start_sidetone()
 
     def on_input_changed(self, dd, _):
-        if self.loading or not self.sources:
-            return
-        idx = dd.get_selected()
+        if not self.loading:
+            self.select_input(dd.get_selected())
+
+    def select_input(self, idx):
         if 0 <= idx < len(self.sources):
             name, _, nid = self.sources[idx]
             if name != self.target_source:
                 self.target_source = name
                 self.orig_source = name
+                self._sync_device_selectors()
                 if self.mic_dsp_switch.get_active():
                     self.start_mic_engine()
                 else:
                     sh("wpctl", "set-default", str(nid))
+                    if self.sidetone_switch.get_active():
+                        self.start_sidetone()
 
     # ---------- Système de Thèmes & Studio de création ----------
     def apply_theme(self, theme_or_name, save=True):
