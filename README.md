@@ -13,8 +13,8 @@
   <img src="https://img.shields.io/badge/Audio-PipeWire-4A90E2?style=flat-square" alt="PipeWire" />
   <img src="https://img.shields.io/badge/UI-GTK4%20%2F%20Libadwaita-2E7D32?style=flat-square" alt="GTK4" />
   <img src="https://img.shields.io/badge/DSP-C%20%2F%20LADSPA-555555?style=flat-square" alt="C DSP" />
-  <a href="https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.1.0">
-    <img src="https://img.shields.io/badge/Release-v2.1.0-E95420?style=flat-square" alt="Release v2.1.0" />
+  <a href="https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.2.0">
+    <img src="https://img.shields.io/badge/Release-v2.2.0-E95420?style=flat-square" alt="Release v2.2.0" />
   </a>
 </p>
 
@@ -68,7 +68,7 @@ Sur **Netflix**, **YouTube** ou dans les films d'action, les explosions et la mu
 - **Paramètres (`⚙`)** : **Démarrage automatique avec Ubuntu** (`--minimized`) et **Profils automatiques par application** (ex. VLC → `Dialogues (Netflix)`, Spotify → `Bass Boost`).
 - **Préréglages intégrés & personnalisés** : `Dialogues (Netflix)`, `Dialogues forts`, `Mode nuit`, `Bass Boost (Custom)`, `Cinéma équilibré`, `Normal (à plat)` + **Ajouter / Renommer / Supprimer / Importer / Exporter (`.json`)**.
 - **Effets intégrés** : `Bass Enhancer`, `Stereo Widener`, `Limiter`.
-- **Icône dans la barre supérieure Ubuntu (System Tray)** : fermez la fenêtre tout en gardant le son traité en arrière-plan.
+- **Icône dans la barre supérieure Ubuntu (System Tray)** — Un clic droit permet de choisir la **Sortie audio** et la **Source micro**. Un point indique le périphérique sélectionné dans chaque sous-menu. Le traitement continue en arrière-plan quand vous fermez la fenêtre.
 
 ---
 
@@ -94,10 +94,10 @@ cd better-call-sound
 
 ### Option 2 — Depuis la Release
 
-Téléchargez l'archive [`better-call-sound-v2.1.0-ubuntu.tar.gz`](https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.1.0), puis :
+Téléchargez l'archive [`better-call-sound-v2.2.0-ubuntu.tar.gz`](https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.2.0), puis :
 
 ```bash
-tar -xzf better-call-sound-v2.1.0-ubuntu.tar.gz
+tar -xzf better-call-sound-v2.2.0-ubuntu.tar.gz
 ./install.sh
 ```
 
