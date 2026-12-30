@@ -1,0 +1,7 @@
+{
+    "uuid": "volume@chrisnox-209.github.io",
+    "name": "Better Call Sound — Volume",
+    "description": "Ajoute un curseur de volume à l’icône existante de Better Call Sound dans Ubuntu AppIndicators.",
+    "shell-version": ["50"],
+    "url": "https://github.com/Chrisnox-209/better-call-sound"
+}

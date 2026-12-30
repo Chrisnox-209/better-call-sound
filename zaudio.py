@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Better Call Sound v2.2.0 – Égaliseur système Ubuntu 10 bandes en temps réel (sans coupure).
+"""Better Call Sound v2.3.0 – Égaliseur système Ubuntu 10 bandes en temps réel (sans coupure).
 
 Fonctionnalités :
 - Égaliseur 10 bandes + courbe interactive sur le spectre (édition à la souris)
@@ -29,7 +29,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango, PangoCairo
+from gi.repository import Gtk, Adw, Gdk, Gio, GLib, GObject, Pango, PangoCairo
 
 import themes as theme_mod
 
@@ -1563,6 +1563,8 @@ SNI_XML = """
     <property name="ItemIsMenu" type="b" access="read"/>
     <method name="Activate"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
     <method name="SecondaryActivate"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
+    <method name="Scroll"><arg name="delta" type="i" direction="in"/><arg name="orientation" type="s" direction="in"/></method>
+    <method name="ProvideXdgActivationToken"><arg name="token" type="s" direction="in"/></method>
     <signal name="NewIcon"/>
     <signal name="NewStatus"><arg type="s"/></signal>
   </interface>
@@ -1599,6 +1601,10 @@ MENU_XML = """
     <signal name="LayoutUpdated">
       <arg name="revision" type="u"/>
       <arg name="parent" type="i"/>
+    </signal>
+    <signal name="ItemsPropertiesUpdated">
+      <arg name="updated" type="a(ia{sv})"/>
+      <arg name="removed" type="a(ias)"/>
     </signal>
   </interface>
 </node>
@@ -1646,6 +1652,7 @@ class UbuntuTray:
         self.revision = 1
         self.active = False
         self._device_ids = {}
+        self._activation_token = None
         try:
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
             sni_info = Gio.DBusNodeInfo.new_for_xml(SNI_XML)
@@ -1670,6 +1677,27 @@ class UbuntuTray:
         except Exception:
             self.active = False
 
+    def _has_output(self):
+        return any(name == self.app.target_sink for name, _, _ in self.app.sinks)
+
+    def _volume_props(self):
+        pct = self.app.master_volume
+        available = self._has_output()
+        label = f"Régler le volume… {pct} %" if available else "Volume indisponible"
+        return {
+            "label": GLib.Variant("s", label),
+            "enabled": GLib.Variant("b", available),
+            "x-bcs-volume": GLib.Variant("(si)", (self.app.target_sink if available else "", pct)),
+        }
+
+    def notify_volume(self):
+        # Changer les valeurs seules évite de refermer un sous-menu ouvert.
+        if self.active and self.bus:
+            self.bus.emit_signal(
+                None, "/MenuBar", "com.canonical.dbusmenu", "ItemsPropertiesUpdated",
+                GLib.Variant("(a(ia{sv})a(ias))", ([(9, self._volume_props())], [])),
+            )
+
     def _build_menu_items(self):
         items = {
             0: {"children-display": GLib.Variant("s", "submenu")},
@@ -1679,8 +1707,9 @@ class UbuntuTray:
             4: self._item_props("Sortie audio", "submenu"),
             5: self._item_props("Source micro", "submenu"),
             6: self._item_props(None, "separator"),
+            9: self._volume_props(),
         }
-        children = {0: [1, 2, 3, 4, 5, 6], 4: [], 5: []}
+        children = {0: [1, 2, 3, 4, 5, 9, 6], 4: [], 5: []}
         for parent, devices, target, empty in (
             (4, self.app.sinks, self.app.target_sink, "Aucune sortie détectée"),
             (5, self.app.sources, self.app.target_source, "Aucun micro détecté"),
@@ -1737,11 +1766,22 @@ class UbuntuTray:
         return props.get(prop)
 
     def _sni_call(self, _c, _s, _p, _i, method, _params, invoc):
-        if method == "Activate":
+        if method == "ProvideXdgActivationToken":
+            self._activation_token, = _params.unpack()
+        elif method == "Activate":
+            self._activation_token = None
             GLib.idle_add(self.app.toggle_window)
         elif method == "SecondaryActivate":
             GLib.idle_add(self.app.toggle_eq_enabled)
+        elif method == "Scroll":
+            delta, orientation = _params.unpack()
+            if orientation == "vertical" and delta and self._has_output():
+                # Ubuntu AppIndicators transmet un delta négatif vers le haut.
+                self._adjust_volume(1 if delta < 0 else -1)
         invoc.return_value(None)
+
+    def _adjust_volume(self, delta):
+        self.app.master_scale.set_value(max(0, min(150, self.app.master_volume + delta)))
 
     def _menu_get_prop(self, _c, _s, _p, _i, prop):
         if prop == "Version":
@@ -1792,20 +1832,29 @@ class UbuntuTray:
             # ferait refermer le sous-menu que GNOME vient d'ouvrir.
             invoc.return_value(GLib.Variant("(b)", (False,)))
         elif method == "Event":
-            iid, ev, _data, _ts = params.unpack()
+            iid, ev, data, _ts = params.unpack()
             if ev == "clicked":
-                GLib.idle_add(self._handle_click, iid)
+                GLib.idle_add(self._handle_click, iid, self._activation_token)
+                self._activation_token = None
+            elif (iid == 9 and ev == "x-bcs-set-volume"
+                  and params.get_child_value(2).get_variant().get_type_string() == "(si)"):
+                # Un glissement commencé sur une ancienne sortie doit rester sans effet.
+                target, pct = data
+                if target == self.app.target_sink and self._has_output() and 0 <= pct <= 150:
+                    self.app.master_scale.set_value(pct)
             invoc.return_value(None)
         else:
             invoc.return_value(None)
 
-    def _handle_click(self, iid):
+    def _handle_click(self, iid, activation_token=None):
         if iid == 1:
             self.app.toggle_window()
         elif iid == 2:
             self.app.toggle_eq_enabled()
         elif iid == 99:
             self.app.quit_app()
+        elif iid == 9 and self._has_output():
+            self.app.show_volume_slider(activation_token)
         elif 10 <= iid < 10 + len(self.QUICK_PRESETS):
             name = self.QUICK_PRESETS[iid - 10]
             if name in self.app.presets:
@@ -1869,6 +1918,7 @@ class BetterCallSoundApp(Adw.Application):
         self.vol_timer = None
         self.mic_timer = None
         self.tray = None
+        self.volume_window = None
         self._quitting = False
 
     # ---------- Moteur PipeWire Sortie (lancé UNE FOIS -> zéro pause Netflix) ----------
@@ -2331,6 +2381,8 @@ class BetterCallSoundApp(Adw.Application):
 
     def _sync_device_selectors(self, refresh_lists=False):
         """Synchronise les vues et le menu sans relancer les moteurs audio."""
+        if self.volume_window:
+            self.volume_window.set_visible(False)
         self.loading = True
         try:
             for devices, target, dropdowns, empty in (
@@ -2371,26 +2423,7 @@ class BetterCallSoundApp(Adw.Application):
         # 2) Synchro volumes système
         if not self.loading and not self.vol_timer and not self.mic_timer:
             self.loading = True
-            vol, muted = get_node_volume(self._current_sink_id())
-            self.master_scale.set_value(vol)
-            self.master_val.set_text(f"{vol} %")
-            self._update_mute_btn(self.master_mute_btn, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
-            if hasattr(self, "s76_vol_knob"):
-                self.s76_vol_knob.set_value(vol)
-                self.s76_vol_lcd.set_text(f"{vol} %")
-                self._update_mute_btn(self.s76_out_mute, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
-            if hasattr(self, "comic_vol_scale"):
-                self.comic_vol_scale.set_value(vol)
-                self.comic_vol_val.set_text(f"{vol} %")
-                self._update_mute_btn(self.comic_out_mute, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
-            if hasattr(self, "neb_vol_scale"):
-                self.neb_vol_scale.set_value(vol)
-                self.neb_vol_val.set_text(f"{vol} %")
-                self._update_mute_btn(self.neb_out_mute, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
-            if hasattr(self, "win_vol_scale"):
-                self.win_vol_scale.set_value(vol)
-                self.win_vol_val.set_text(f"{vol} %")
-                self._update_mute_btn(self.win_out_mute, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+            self._sync_master_volume(*get_node_volume(self._current_sink_id()))
 
             mvol, mmuted = get_node_volume(self._current_source_id())
             for sc, vl, mb in (
@@ -2515,25 +2548,47 @@ class BetterCallSoundApp(Adw.Application):
             card.append(row)
             self.mixer_list.append(card)
 
+    def _sync_master_volume(self, pct, muted):
+        changed = pct != self.master_volume
+        self.master_volume, self.master_muted = pct, muted
+        loading = self.loading
+        self.loading = True
+        try:
+            for scale, label, button in (
+                (self.master_scale, self.master_val, self.master_mute_btn),
+                (self.s76_vol_knob, self.s76_vol_lcd, self.s76_out_mute),
+                (self.comic_vol_scale, self.comic_vol_val, self.comic_out_mute),
+                (self.neb_vol_scale, self.neb_vol_val, self.neb_out_mute),
+                (self.win_vol_scale, self.win_vol_val, self.win_out_mute),
+            ):
+                scale.set_value(pct)
+                label.set_text(f"{pct} %")
+                self._update_mute_btn(button, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+        finally:
+            self.loading = loading
+        if changed and self.tray:
+            self.tray.notify_volume()
+
     def on_master_vol_changed(self, scale):
         if self.loading:
             return
         pct = int(round(scale.get_value()))
-        self.master_val.set_text(f"{pct} %")
-        if self.vol_timer:
-            GLib.source_remove(self.vol_timer)
-        self.vol_timer = GLib.timeout_add(35, self._apply_master_vol, pct)
+        self._sync_master_volume(pct, self.master_muted)
+        # Envoyer le dernier niveau toutes les 35 ms, même pendant un glissement continu.
+        if not self.vol_timer:
+            self.vol_timer = GLib.timeout_add(35, self._apply_master_vol, self._current_sink_id())
 
-    def _apply_master_vol(self, pct):
+    def _apply_master_vol(self, nid):
         self.vol_timer = None
-        set_node_volume(self._current_sink_id(), pct)
+        if nid is not None and nid == self._current_sink_id():
+            set_node_volume(nid, self.master_volume)
         return False
 
     def on_master_mute(self, *_):
         nid = self._current_sink_id()
         toggle_node_mute(nid)
-        _, muted = get_node_volume(nid)
-        self._update_mute_btn(self.master_mute_btn, muted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
+        pct, muted = get_node_volume(nid)
+        self._sync_master_volume(self.master_volume if self.vol_timer else pct, muted)
 
     def on_mic_vol_changed(self, scale):
         if self.loading:
@@ -2565,8 +2620,12 @@ class BetterCallSoundApp(Adw.Application):
         if 0 <= idx < len(self.sinks):
             new_sink = self.sinks[idx][0]
             if new_sink != self.target_sink:
+                if self.vol_timer:
+                    GLib.source_remove(self.vol_timer)
+                    self.vol_timer = None
                 self.target_sink = new_sink
                 self.orig_sink = new_sink
+                self._sync_master_volume(*get_node_volume(self.sinks[idx][2]))
                 self._sync_device_selectors()
                 self.start_engine()
                 if not self.system_wide:
@@ -3094,6 +3153,61 @@ X-GNOME-Autostart-enabled=true
         return dd
 
     # ---------- Contrôle fenêtre / Tray ----------
+    def show_volume_slider(self, activation_token=None):
+        if self.volume_window is None:
+            win = Gtk.Window(application=self, title="Volume de sortie", default_width=360,
+                             resizable=False, hide_on_close=True)
+            header = Gtk.Box(spacing=10, margin_top=8, margin_start=16, margin_end=8)
+            title = Gtk.Label(label="Volume de sortie", xalign=0, hexpand=True)
+            title.add_css_class("heading")
+            header.append(title)
+            value = Gtk.Label(width_chars=6, xalign=1)
+            value.add_css_class("heading")
+            self.master_val.bind_property("label", value, "label", GObject.BindingFlags.SYNC_CREATE)
+            header.append(value)
+            close = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Fermer")
+            close.add_css_class("flat")
+            close.connect("clicked", lambda *_: win.close())
+            header.append(close)
+            win.set_titlebar(Gtk.WindowHandle(child=header))
+
+            row = Gtk.Box(spacing=8, margin_top=8, margin_bottom=14, margin_start=16, margin_end=16)
+            mute = Gtk.Button(tooltip_text="Couper ou rétablir le son", valign=Gtk.Align.CENTER)
+            mute.add_css_class("flat")
+            self.master_mute_btn.bind_property("icon-name", mute, "icon-name", GObject.BindingFlags.SYNC_CREATE)
+            mute.connect("clicked", self.on_master_mute)
+            row.append(mute)
+            # Les deux curseurs partagent le même ajustement GTK.
+            self.volume_slider = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL,
+                                           adjustment=self.master_scale.get_adjustment(),
+                                           hexpand=True, draw_value=False, round_digits=0)
+            self.volume_slider.update_property([Gtk.AccessibleProperty.LABEL], ["Volume de sortie"])
+            for level in (0, 100, 150):
+                self.volume_slider.add_mark(level, Gtk.PositionType.BOTTOM, f"{level} %")
+            row.append(self.volume_slider)
+            win.set_child(row)
+
+            def on_active_changed(window, _):
+                if not window.is_active():
+                    window.set_visible(False)
+
+            keys = Gtk.EventControllerKey()
+            keys.connect("key-pressed", lambda _, key, *_args: self._close_on_escape(win, key))
+            win.add_controller(keys)
+            win.connect("notify::is-active", on_active_changed)
+            self.volume_window = win
+        if activation_token:
+            self.volume_window.set_startup_id(activation_token)
+        self.volume_window.present()
+        self.volume_slider.grab_focus()
+
+    @staticmethod
+    def _close_on_escape(win, key):
+        if key == Gdk.KEY_Escape:
+            win.close()
+            return True
+        return False
+
     def toggle_window(self):
         if not self.win:
             return False
@@ -4442,6 +4556,7 @@ X-GNOME-Autostart-enabled=true
         out_row.append(self.master_mute_btn)
 
         mvol, mmuted = get_node_volume(self._current_sink_id())
+        self.master_volume, self.master_muted = mvol, mmuted
         self._update_mute_btn(self.master_mute_btn, mmuted, "audio-volume-high-symbolic", "audio-volume-muted-symbolic")
         self.master_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 150, 1)
         self.master_scale.set_hexpand(True)
