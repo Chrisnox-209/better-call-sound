@@ -13,8 +13,8 @@
   <img src="https://img.shields.io/badge/Audio-PipeWire-4A90E2?style=flat-square" alt="PipeWire" />
   <img src="https://img.shields.io/badge/UI-GTK4%20%2F%20Libadwaita-2E7D32?style=flat-square" alt="GTK4" />
   <img src="https://img.shields.io/badge/DSP-C%20%2F%20LADSPA-555555?style=flat-square" alt="C DSP" />
-  <a href="https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.2.0">
-    <img src="https://img.shields.io/badge/Release-v2.2.0-E95420?style=flat-square" alt="Release v2.2.0" />
+  <a href="https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.3.0">
+    <img src="https://img.shields.io/badge/Release-v2.3.0-E95420?style=flat-square" alt="Release v2.3.0" />
   </a>
 </p>
 
@@ -68,7 +68,7 @@ Sur **Netflix**, **YouTube** ou dans les films d'action, les explosions et la mu
 - **Paramètres (`⚙`)** : **Démarrage automatique avec Ubuntu** (`--minimized`) et **Profils automatiques par application** (ex. VLC → `Dialogues (Netflix)`, Spotify → `Bass Boost`).
 - **Préréglages intégrés & personnalisés** : `Dialogues (Netflix)`, `Dialogues forts`, `Mode nuit`, `Bass Boost (Custom)`, `Cinéma équilibré`, `Normal (à plat)` + **Ajouter / Renommer / Supprimer / Importer / Exporter (`.json`)**.
 - **Effets intégrés** : `Bass Enhancer`, `Stereo Widener`, `Limiter`.
-- **Icône dans la barre supérieure Ubuntu (System Tray)** — Un clic droit permet de choisir la **Sortie audio** et la **Source micro**. Un point indique le périphérique sélectionné dans chaque sous-menu. Le traitement continue en arrière-plan quand vous fermez la fenêtre.
+- **Icône dans la barre supérieure Ubuntu** — Un clic droit permet de choisir la **Sortie audio** et la **Source micro**. Les noms sont abrégés dans le menu pour conserver sa largeur. Les noms complets restent disponibles dans les listes de la fenêtre principale. Juste sous **Source micro**, la commande **Régler le volume…** affiche le pourcentage actuel et ouvre un petit panneau avec un curseur de 0 à 150 % et un bouton **Muet**. Un clic ailleurs ou la touche Échap le referme. La molette sur l’icône ajuste le volume point par point. Ces commandes restent disponibles quand la fenêtre est masquée.
 
 ---
 
@@ -92,12 +92,12 @@ cd better-call-sound
 ./install.sh
 ```
 
-### Option 2 — Depuis la Release
+### Option 2 — Depuis la dernière version stable
 
-Téléchargez l'archive [`better-call-sound-v2.2.0-ubuntu.tar.gz`](https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.2.0), puis :
+Téléchargez l'archive [`better-call-sound-v2.3.0-ubuntu.tar.gz`](https://github.com/Chrisnox-209/better-call-sound/releases/tag/v2.3.0), puis :
 
 ```bash
-tar -xzf better-call-sound-v2.2.0-ubuntu.tar.gz
+tar -xzf better-call-sound-v2.3.0-ubuntu.tar.gz
 ./install.sh
 ```
 
@@ -109,6 +109,22 @@ better-call-sound
 
 ---
 
+## Curseur dans le menu Ubuntu (facultatif)
+
+Avec **GNOME Shell 50** et **Ubuntu AppIndicators**, le curseur de la sortie sélectionnée apparaît juste sous **Source micro** dans le menu du clic droit. Faites-le glisser pour régler le volume de 0 à 150 %. Le menu reste ouvert et la zone au-delà de 100 % correspond à une amplification.
+
+Pour installer l’application et le curseur depuis le dossier contenant `gnome-extension/`, utilisez la commande suivante.
+
+```bash
+./install.sh --gnome-volume
+```
+
+Vérifiez que l’interrupteur général de l’application **Extensions** est activé, puis déconnectez-vous et reconnectez-vous pour charger **Better Call Sound — Volume**. L’installation standard avec `./install.sh` ne modifie pas les extensions GNOME. Si le curseur est absent, **Régler le volume…** ouvre le petit panneau de volume.
+
+Pour retirer uniquement le curseur et conserver l’application, lancez `python3 gnome-extension/manage.py remove`. La désinstallation complète avec `./uninstall.sh` retire aussi l’extension.
+
+---
+
 ## Structure du projet
 
 | Fichier | Rôle |
@@ -116,6 +132,7 @@ better-call-sound
 | `zaudio_dsp.c` | Moteur DSP temps réel en C (plugin LADSPA dual : EQ 10 bandes, balance L/R, compresseur/GR Meter, FFT 36 bandes + Noise Gate & filtre vocal micro) |
 | `zaudio.py` | Interface GTK4 / Libadwaita, vues dédiées par thème, VU-mètres/potentiomètres Cairo, mixeur, micro, autostart et icône barre supérieure |
 | `themes.py` | Moteur de thèmes multi-styles (14 thèmes intégrés + gestion JSON dans `~/.config/zaudio/themes/`) |
+| `gnome-extension/` | Curseur facultatif dans le menu Ubuntu et script d’installation pour l’utilisateur courant |
 | `install.sh` / `uninstall.sh` | Compilation du DSP et installation/désinstallation complète sur Ubuntu (`~/.local/`) |
 | `screenshots/` | Captures d'écran des différents thèmes pour la documentation |
 
