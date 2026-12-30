@@ -38,8 +38,30 @@ class TrayTest(unittest.TestCase):
     def test_mics_with_identical_labels(self):
         mics = self.layout(5)
         self.assertEqual([p["toggle-state"] for _, p, _ in mics], [0, 1])
+        self.assertNotEqual(mics[0][1]["label"], mics[1][1]["label"])
         self.tray._handle_click(mics[0][0])
         self.app.select_input.assert_called_once_with(0)
+
+    def test_device_names_are_compact_only_in_tray(self):
+        hdmi = "AD104 High Definition Audio Controller Stéréo numérique (HDMI)"
+        usb = "fifine SC3 Stéréo analogique"
+        self.app.sinks = [("speaker", hdmi, 1), ("usb", usb, 2), ("bt", "WH-CH720N", 3)]
+        self.app.sources = [("one", usb, 4)]
+        self.assertEqual([p["label"] for _, p, _ in self.layout(4)],
+                         ["AD104 (HDMI)", "fifine SC3", "WH-CH720N"])
+        self.assertEqual(self.layout(5)[0][1]["label"], "fifine SC3")
+        self.assertEqual(self.app.sinks[0][1], hdmi)
+        self.assertEqual(self.app.sources[0][1], usb)
+
+    def test_long_name_preserves_port_and_selection(self):
+        name = "Wide monitor " * 12
+        self.app.sinks = [("speaker", name + "(HDMI 1)", 1), ("usb", name + "(HDMI 2)", 2)]
+        outputs = self.layout(4)
+        for i, (_, props, _) in enumerate(outputs, 1):
+            self.assertIn("…", props["label"])
+            self.assertTrue(props["label"].endswith(f"(HDMI {i})"))
+        self.tray._handle_click(outputs[1][0])
+        self.app.select_output.assert_called_once_with(1)
 
     def test_click_after_hotplug(self):
         speakers, headset = self.layout(4)

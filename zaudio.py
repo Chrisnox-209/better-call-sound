@@ -11,10 +11,13 @@ Fonctionnalités :
 - Paramètres : Démarrage automatique Ubuntu + Profils automatiques par application
 - Icône dans la barre supérieure Ubuntu (System Tray)
 """
+from collections import Counter
+from functools import lru_cache
 import json
 import math
 import mmap
 import os
+import re
 import signal
 import struct
 import subprocess
@@ -25,7 +28,8 @@ import cairo
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango, PangoCairo
 
 import themes as theme_mod
 
@@ -1601,6 +1605,37 @@ MENU_XML = """
 """
 
 
+@lru_cache(maxsize=128)
+def tray_device_label(description, suffix=""):
+    """Garder le modèle et la connectique sans élargir le menu AppIndicators."""
+    text = " ".join(description.split())
+    text = re.sub(r"(?<=\S) High Definition Audio Controller\b", "", text, flags=re.I)
+    text = re.sub(r"(?<=\S) (?:Stéréo (?:analogique|numérique)|(?:Analog|Digital) Stereo)(?=$| \()",
+                  "", text, flags=re.I)
+    # DBusMenu n'expose pas de largeur. Réserver la place de la coche et
+    # de l'indentation du sous-menu par rapport à une ligne toujours visible.
+    layout = Pango.Layout.new(PangoCairo.FontMap.get_default().create_context())
+    layout.set_font_description(Pango.FontDescription("Sans 11"))
+
+    def width(label):
+        layout.set_text(label, -1)
+        return layout.get_pixel_size().width
+
+    limit = width("Quitter Better Call Sound") * 0.78
+    if width(text + suffix) <= limit:
+        return text + suffix
+    port = re.search(r" \([^()]{1,14}\)$", text)
+    if port and width("…" + port.group() + suffix) < limit * 0.8:
+        suffix = port.group() + suffix
+        text = text[:port.start()]
+    for count in range(min(len(text) - 1, 32), 0, -1):
+        tail = 0 if suffix else count // 3
+        short = text[:count - tail].rstrip() + "…" + text[len(text) - tail:].lstrip() + suffix
+        if width(short) <= limit:
+            return short
+    return "…" + suffix
+
+
 class UbuntuTray:
     QUICK_PRESETS = ("Dialogues (Netflix)", "Dialogues forts", "Mode nuit", "Bass Boost (Custom)", "Normal (à plat)")
 
@@ -1650,7 +1685,11 @@ class UbuntuTray:
             (4, self.app.sinks, self.app.target_sink, "Aucune sortie détectée"),
             (5, self.app.sources, self.app.target_source, "Aucun micro détecté"),
         ):
-            for name, label, _ in devices:
+            labels = [tray_device_label(desc) for _, desc, _ in devices]
+            counts = Counter(labels)
+            for (name, desc, node_id), label in zip(devices, labels):
+                if counts[label] > 1:
+                    label = tray_device_label(desc, f" #{node_id}")
                 # Un clic en attente doit toujours désigner le même périphérique après un hot-plug.
                 iid = self._device_ids.setdefault((parent, name), 100 + len(self._device_ids))
                 items[iid] = self._item_props(label.replace("_", "__"), "radio", name == target)
@@ -3030,11 +3069,14 @@ X-GNOME-Autostart-enabled=true
 
         btn_factory = Gtk.SignalListItemFactory()
         def _setup_btn(_f, item):
-            lbl = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=max_chars, width_chars=max_chars)
+            lbl = Gtk.Label(xalign=0, single_line_mode=True, ellipsize=Pango.EllipsizeMode.END,
+                            max_width_chars=max_chars, width_chars=max_chars)
             item.set_child(lbl)
         def _bind_btn(_f, item):
             obj = item.get_item()
-            item.get_child().set_text(obj.get_string() if obj else "")
+            text = obj.get_string() if obj else ""
+            item.get_child().set_text(text)
+            item.get_child().set_tooltip_text(text)
         btn_factory.connect("setup", _setup_btn)
         btn_factory.connect("bind", _bind_btn)
         dd.set_factory(btn_factory)
@@ -3530,7 +3572,7 @@ X-GNOME-Autostart-enabled=true
         ol = Gtk.Label(label="Sortie", xalign=0, hexpand=True)
         ol.add_css_class("comic-title")
         or1.append(ol)
-        self.comic_vol_val = Gtk.Label(label=f"{mvol} %")
+        self.comic_vol_val = Gtk.Label(width_chars=5, xalign=1, label=f"{mvol} %")
         self.comic_vol_val.add_css_class("comic-val")
         or1.append(self.comic_vol_val)
         out_b.append(or1)
@@ -3567,7 +3609,7 @@ X-GNOME-Autostart-enabled=true
         ml = Gtk.Label(label="Micro", xalign=0, hexpand=True)
         ml.add_css_class("comic-title")
         mr1.append(ml)
-        self.comic_mic_val = Gtk.Label(label=f"{micv} %")
+        self.comic_mic_val = Gtk.Label(width_chars=5, xalign=1, label=f"{micv} %")
         self.comic_mic_val.add_css_class("comic-val")
         mr1.append(self.comic_mic_val)
         mic_b.append(mr1)
@@ -3853,7 +3895,7 @@ X-GNOME-Autostart-enabled=true
         ob_t.append(self.neb_out_dd)
         oh.append(ob_t)
 
-        self.neb_vol_val = Gtk.Label(label=f"{mvol} %", valign=Gtk.Align.CENTER)
+        self.neb_vol_val = Gtk.Label(width_chars=5, xalign=1, label=f"{mvol} %", valign=Gtk.Align.CENTER)
         self.neb_vol_val.add_css_class("neb-val")
         oh.append(self.neb_vol_val)
         out_c.append(oh)
@@ -3886,7 +3928,7 @@ X-GNOME-Autostart-enabled=true
         mb_t.append(self.neb_in_dd)
         mh.append(mb_t)
 
-        self.neb_mic_val = Gtk.Label(label=f"{micv} %", valign=Gtk.Align.CENTER)
+        self.neb_mic_val = Gtk.Label(width_chars=5, xalign=1, label=f"{micv} %", valign=Gtk.Align.CENTER)
         self.neb_mic_val.add_css_class("neb-val")
         mh.append(self.neb_mic_val)
         mic_c.append(mh)
@@ -4647,7 +4689,7 @@ X-GNOME-Autostart-enabled=true
 
         mr1 = Gtk.Box(spacing=10)
         mr1.append(Gtk.Label(label="Source micro", width_chars=12, xalign=0))
-        self.mic_tab_dd = Gtk.DropDown.new_from_strings(src_labels)
+        self.mic_tab_dd = self._make_fixed_dropdown(src_labels)
         self.mic_tab_dd.set_hexpand(True)
         for i, (name, _, _) in enumerate(self.sources):
             if name == self.target_source:
