@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -f "$SRC_DIR/gnome-extension/manage.py" ]]; then
+    python3 "$SRC_DIR/gnome-extension/manage.py" remove
+fi
 rm -rf "$HOME/.local/share/zaudio" \
        "$HOME/.local/bin/better-call-sound" \
        "$HOME/.local/bin/zaudio" \

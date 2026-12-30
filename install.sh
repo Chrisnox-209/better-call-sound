@@ -2,6 +2,10 @@
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
+if (( $# > 1 )) || { (( $# == 1 )) && [[ "$1" != "--gnome-volume" ]]; }; then
+    echo "Usage: ./install.sh [--gnome-volume]" >&2
+    exit 2
+fi
 APP_DIR="$HOME/.local/share/zaudio"
 BIN_DIR="$HOME/.local/bin"
 ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
@@ -56,5 +60,9 @@ echo "4/4 Mise à jour du cache Ubuntu..."
 desktop-file-validate "$DESKTOP_DIR/better-call-sound.desktop"
 update-desktop-database "$DESKTOP_DIR" || true
 gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+
+if [[ "${1:-}" == "--gnome-volume" ]]; then
+    python3 "$SRC_DIR/gnome-extension/manage.py" install
+fi
 
 echo "Installation terminée ! Vous pouvez lancer Better Call Sound depuis le menu Ubuntu ou via 'better-call-sound'."
