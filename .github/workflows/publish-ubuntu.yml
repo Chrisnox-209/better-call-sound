@@ -1,0 +1,42 @@
+name: Publication Ubuntu
+
+on:
+  push:
+    tags: ['v2.3.0']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'Chrisnox-209/better-call-sound'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Vérifier le tag sur main
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          grep -Fq "Better Call Sound $GITHUB_REF_NAME " zaudio.py
+          test -s "releases/$GITHUB_REF_NAME.md"
+
+      - name: Compiler le DSP et créer l’archive
+        run: |
+          gcc -O2 -shared -fPIC zaudio_dsp.c -o zaudio_dsp.so -lm
+          node --check --input-type=module < gnome-extension/extension.js
+          tar -czf "better-call-sound-$GITHUB_REF_NAME-ubuntu.tar.gz" \
+            README.md zaudio.py themes.py zaudio_dsp.c zaudio_dsp.so zaudio.svg \
+            *.png install.sh uninstall.sh screenshots/*.jpg \
+            gnome-extension/{metadata.json,extension.js,manage.py} tests/test_tray.py
+
+      - name: Publier la version sur GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "better-call-sound-$GITHUB_REF_NAME-ubuntu.tar.gz" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "Better Call Sound $GITHUB_REF_NAME — Volume et menu audio Ubuntu" \
+            --notes-file "releases/$GITHUB_REF_NAME.md"
