@@ -18,11 +18,13 @@ class TrayTest(unittest.TestCase):
         self.app.sources = [("one", "Micro", 3), ("two", "Micro", 4)]
         self.app.target_sink = "speaker"
         self.app.target_source = "two"
+        self.app.master_volume = 75
 
     def call(self, method, signature, *args):
         reply = Mock()
         self.tray._menu_call(None, None, None, None, method, GLib.Variant(signature, args), reply)
-        return reply.return_value.call_args.args[0].unpack()
+        result = reply.return_value.call_args.args[0]
+        return result.unpack() if result is not None else None
 
     def layout(self, parent=0, depth=-1):
         return self.call("GetLayout", "(iias)", parent, depth, [])[1][2]
@@ -34,6 +36,77 @@ class TrayTest(unittest.TestCase):
         for parent in (0, *submenus.values()):
             self.assertEqual(self.call("AboutToShow", "(i)", parent), (False,))
             self.assertTrue(self.layout(parent, 1))
+
+    def test_volume_follows_microphone_without_mute(self):
+        labels = [props.get("label") for _, props, _ in self.layout()]
+        self.assertNotIn("Muet", labels)
+        self.assertEqual(labels[labels.index("Source micro") + 1], "Régler le volume… 75 %")
+        self.tray._handle_click(22)
+        self.app.on_master_mute.assert_not_called()
+
+    def test_volume_action_opens_slider(self):
+        for level in (0, 75, 150):
+            self.app.master_volume = level
+            _, props, children = self.call("GetLayout", "(iias)", 9, -1, [])[1]
+            self.assertEqual(children, [])
+            self.assertEqual(props["label"], f"Régler le volume… {level} %")
+        self.tray._handle_click(9, "test")
+        self.app.show_volume_slider.assert_called_once_with("test")
+        self.app.master_scale.set_value.assert_not_called()
+
+    def test_native_slider_targets_only_the_selected_output(self):
+        _, props, _ = self.call("GetLayout", "(iias)", 9, 0, [])[1]
+        self.assertEqual(props["x-bcs-volume"], ("speaker", 75))
+
+        def drag(target, pct):
+            data = GLib.Variant("(si)", (target, pct))
+            self.call("Event", "(isvu)", 9, "x-bcs-set-volume", data, 0)
+
+        drag("speaker", 42)
+        self.app.master_scale.set_value.assert_called_once_with(42)
+        self.app.master_scale.reset_mock()
+        self.app.target_sink = "usb"
+        drag("speaker", 125)
+        drag("usb", 151)
+        drag("usb", -1)
+        self.app.master_scale.set_value.assert_not_called()
+        drag("usb", 150)
+        self.app.master_scale.set_value.assert_called_once_with(150)
+
+    def test_volume_bounds_and_disconnected_output(self):
+        for current, delta, expected in ((2, -5, 0), (148, 5, 150)):
+            self.app.master_volume = current
+            self.tray._adjust_volume(delta)
+            self.app.master_scale.set_value.assert_called_with(expected)
+        self.app.sinks.pop(0)
+        self.tray._handle_click(9)
+        self.app.show_volume_slider.assert_not_called()
+        self.assertFalse(self.call("GetLayout", "(iias)", 9, 0, [])[1][1]["enabled"])
+
+    def test_volume_update_keeps_menu_open(self):
+        self.tray.active = True
+        self.tray.bus = Mock()
+        self.app.master_volume = 82
+        self.tray.notify_volume()
+        self.tray.bus.emit_signal.assert_called_once()
+        _, _, _, signal, payload = self.tray.bus.emit_signal.call_args.args
+        self.assertEqual(signal, "ItemsPropertiesUpdated")
+        updated = dict(payload.unpack()[0])
+        self.assertNotIn("children-display", updated[9])
+        self.assertIn("82 %", updated[9]["label"])
+        self.assertEqual(set(updated), {9})
+
+    def test_only_vertical_scroll_changes_volume(self):
+        def scroll(delta, direction):
+            params = GLib.Variant("(is)", (delta, direction))
+            self.tray._sni_call(None, None, None, None, "Scroll", params, Mock())
+
+        scroll(1, "horizontal")
+        self.app.master_scale.set_value.assert_not_called()
+        scroll(-1, "vertical")
+        self.app.master_scale.set_value.assert_called_with(76)
+        scroll(1, "vertical")
+        self.app.master_scale.set_value.assert_called_with(74)
 
     def test_mics_with_identical_labels(self):
         mics = self.layout(5)
